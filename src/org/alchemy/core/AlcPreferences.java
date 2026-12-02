@@ -661,12 +661,17 @@ class AlcPreferences implements AlcConstants {
         //mp.setOpaque(true);
         mp.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
         mp.setBackground(COLOR_UI_START);
-        int plugins = Alchemy.plugins.creates.length + Alchemy.plugins.affects.length;
+        int plugins = (Alchemy.plugins.creates == null ? 0 : Alchemy.plugins.creates.length)
+                + (Alchemy.plugins.affects == null ? 0 : Alchemy.plugins.affects.length);
         mp.setLayout(new GridLayout(plugins, 1, 5, 5));
         //JCheckBox[] checkBoxes = new JCheckBox[plugins];
 
-        setupModules(Alchemy.plugins.creates, mp);
-        setupModules(Alchemy.plugins.affects, mp);
+        if (Alchemy.plugins.creates != null) {
+            setupModules(Alchemy.plugins.creates, mp);
+        }
+        if (Alchemy.plugins.affects != null) {
+            setupModules(Alchemy.plugins.affects, mp);
+        }
         modulesSet = true;
         return mp;
     }

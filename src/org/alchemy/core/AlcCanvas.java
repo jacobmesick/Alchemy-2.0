@@ -164,6 +164,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     //////////////////////////////////////////////////////////////
     /** Record indicator on/off */
     private boolean recordIndicator = false;
+    /** True while painting for an external output (Spout): hides guides and the record indicator */
+    private boolean outputPass = false;
     /** Draw guides */
     private boolean guides = true;
     /** Graphics Envrionment - updated everytime the volatile buffImage is refreshed */
@@ -227,6 +229,17 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         pm.pen.setFrequencyLater(200);
 
         this.setCursor(CURSOR_CROSS);
+    }
+
+    /** Paint the canvas as it appears on screen, minus guides and the record indicator.
+     *  Used by external outputs such as Spout. */
+    void paintForOutput(Graphics2D g) {
+        outputPass = true;
+        try {
+            paintComponent(g.create());
+        } finally {
+            outputPass = false;
+        }
     }
 
     /** Bitmap Canvas
@@ -298,7 +311,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         }
 
         // Draw a red circle when saving a frame
-        if (recordIndicator) {
+        if (recordIndicator && !outputPass) {
             Ellipse2D.Double recordCircle = new Ellipse2D.Double(5, h - 12, 7, 7);
             g2.setColor(Color.RED);
             g2.fill(recordCircle);
@@ -306,7 +319,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
 
         // Draw the guides as required
-        if (guides) {
+        if (guides && !outputPass) {
             for (int i = 0; i < guideShapes.size(); i++) {
                 AlcShape currentShape = guideShapes.get(i);
                 // LINE

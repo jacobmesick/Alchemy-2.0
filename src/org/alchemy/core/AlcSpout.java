@@ -1,0 +1,284 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.prefs.Preferences;
+import javax.swing.Timer;
+import org.alchemy.spout.SpoutBridge;
+
+/**
+ * Spout output built into Alchemy Plus: publishes the canvas as the Spout
+ * sender "Alchemy" (Resolume, TouchDesigner, OBS, Blender...). Toolbars,
+ * guides and the record indicator are never included.
+ */
+public final class AlcSpout {
+
+    private static final AlcSpout INSTANCE = new AlcSpout();
+    public static final String SENDER_NAME = "Alchemy";
+
+    public static AlcSpout get() {
+        return INSTANCE;
+    }
+
+    private final Preferences prefs = Preferences.userRoot().node("org/alchemy/spout");
+    private int fps;
+    private boolean transparent;
+    private boolean hd;
+    private boolean premultiply;
+
+    private long sender = 0;
+    private Timer timer;
+    private String status = "Off";
+
+    private BufferedImage frame;
+    private int[] pixels;
+    private BufferedImage committed;
+    private int committedCount = -1;
+    private AlcShape committedLast;
+    private long committedSig;
+
+    private AlcSpout() {
+        fps = prefs.getInt("fps", 30);
+        transparent = prefs.getBoolean("transparent", false);
+        hd = prefs.getBoolean("hd", false);
+        premultiply = prefs.getBoolean("premultiply", true);
+        Runtime.getRuntime().addShutdownHook(new Thread() {
+
+            @Override
+            public void run() {
+                if (sender != 0) {
+                    SpoutBridge.release(sender);
+                    sender = 0;
+                }
+            }
+        });
+    }
+
+    // ================================================================ API
+
+    public boolean isOn() {
+        return sender != 0;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    /** Start sending. Returns false (and sets the status) if Spout could not start. */
+    public boolean start() {
+        if (sender != 0) {
+            return true;
+        }
+        if (!SpoutBridge.load()) {
+            status = SpoutBridge.getLoadError();
+            return false;
+        }
+        sender = SpoutBridge.create(SENDER_NAME);
+        if (sender == 0) {
+            status = "Could not start DirectX 11";
+            return false;
+        }
+        committed = null;
+        committedCount = -1;
+        timer = new Timer(1000 / fps, new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                sendFrame();
+            }
+        });
+        timer.setCoalesce(true);
+        timer.start();
+        status = "Sending \"" + SENDER_NAME + "\"";
+        return true;
+    }
+
+    public void stop() {
+        if (timer != null) {
+            timer.stop();
+            timer = null;
+        }
+        if (sender != 0) {
+            SpoutBridge.release(sender);
+            sender = 0;
+        }
+        status = "Off";
+    }
+
+    public int getFps() {
+        return fps;
+    }
+
+    public void setFps(int v) {
+        fps = Math.max(5, Math.min(60, v));
+        prefs.putInt("fps", fps);
+        if (timer != null) {
+            timer.setDelay(1000 / fps);
+        }
+    }
+
+    public boolean isTransparent() {
+        return transparent;
+    }
+
+    public void setTransparent(boolean on) {
+        transparent = on;
+        prefs.putBoolean("transparent", on);
+        committed = null;
+        committedCount = -1;
+    }
+
+    public boolean isHd() {
+        return hd;
+    }
+
+    public void setHd(boolean on) {
+        hd = on;
+        prefs.putBoolean("hd", on);
+    }
+
+    public boolean isPremultiply() {
+        return premultiply;
+    }
+
+    public void setPremultiply(boolean on) {
+        premultiply = on;
+        prefs.putBoolean("premultiply", on);
+    }
+
+    // ============================================================ Frames
+
+    /** Runs on the Swing thread, so the canvas is never read mid-change. */
+    private void sendFrame() {
+        AlcCanvas canvas = Alchemy.canvas;
+        int cw = canvas.getWidth(), ch = canvas.getHeight();
+        if (sender == 0 || cw <= 0 || ch <= 0) {
+            return;
+        }
+        int ow = hd ? 1920 : cw;
+        int oh = hd ? 1080 : ch;
+        int type = premultiply ? BufferedImage.TYPE_INT_ARGB_PRE : BufferedImage.TYPE_INT_ARGB;
+        if (frame == null || frame.getWidth() != ow || frame.getHeight() != oh || frame.getType() != type) {
+            frame = new BufferedImage(ow, oh, type);
+            pixels = ((DataBufferInt) frame.getRaster().getDataBuffer()).getData();
+        }
+
+        Graphics2D g = frame.createGraphics();
+        g.setComposite(AlphaComposite.Src);
+        g.setColor(new Color(0, 0, 0, transparent ? 0 : 255));
+        g.fillRect(0, 0, ow, oh);
+        g.setComposite(AlphaComposite.SrcOver);
+        if (hd) {
+            double s = Math.min(ow / (double) cw, oh / (double) ch);
+            g.translate((ow - cw * s) / 2.0, (oh - ch * s) / 2.0);
+            g.scale(s, s);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        }
+        g.setClip(0, 0, cw, ch);
+
+        if (transparent) {
+            updateCommitted(canvas, cw, ch);
+            g.drawImage(committed, 0, 0, null);
+            quality(g, canvas);
+            drawShapes(g, canvas.createShapes);
+            drawShapes(g, canvas.affectShapes);
+        } else {
+            canvas.paintForOutput(g);
+        }
+        g.dispose();
+
+        if (!transparent) {
+            for (int i = 0; i < pixels.length; i++) {
+                pixels[i] |= 0xFF000000;
+            }
+        }
+        if (!SpoutBridge.send(sender, pixels, ow, oh)) {
+            status = "Send failed";
+        } else {
+            status = "Sending \"" + SENDER_NAME + "\" " + ow + "x" + oh;
+        }
+    }
+
+    /** Transparent image of finished shapes, updated incrementally when possible. */
+    private void updateCommitted(AlcCanvas canvas, int cw, int ch) {
+        ArrayList<AlcShape> shapes = canvas.shapes;
+        int n = shapes.size();
+        boolean sizeChanged = committed == null || committed.getWidth() != cw || committed.getHeight() != ch;
+        boolean appendOnly = !sizeChanged && committedCount >= 0 && n >= committedCount
+                && (committedCount == 0 || shapes.get(committedCount - 1) == committedLast);
+        // Brushes like Gradient Trail recolour old strokes while adding new ones
+        if (committedCount >= 0 && n >= committedCount && signature(shapes, committedCount) != committedSig) {
+            appendOnly = false;
+        }
+        if (!sizeChanged && n == committedCount && appendOnly) {
+            return;
+        }
+        if (sizeChanged) {
+            committed = new BufferedImage(cw, ch, BufferedImage.TYPE_INT_ARGB_PRE);
+        }
+        Graphics2D cg = committed.createGraphics();
+        quality(cg, canvas);
+        int from = 0;
+        if (appendOnly) {
+            from = committedCount;
+        } else {
+            cg.setComposite(AlphaComposite.Clear);
+            cg.fillRect(0, 0, cw, ch);
+            cg.setComposite(AlphaComposite.SrcOver);
+        }
+        for (int i = from; i < n; i++) {
+            drawShape(cg, shapes.get(i));
+        }
+        cg.dispose();
+        committedCount = n;
+        committedLast = n > 0 ? shapes.get(n - 1) : null;
+        committedSig = signature(shapes, n);
+    }
+
+    private static long signature(List<AlcShape> shapes, int count) {
+        long sig = count;
+        for (int i = 0; i < count; i++) {
+            AlcShape sh = shapes.get(i);
+            sig = sig * 31 + System.identityHashCode(sh);
+            sig = sig * 31 + sh.getColor().getRGB();
+        }
+        return sig;
+    }
+
+    private static void drawShapes(Graphics2D g, List<AlcShape> list) {
+        for (int i = 0; i < list.size(); i++) {
+            drawShape(g, list.get(i));
+        }
+    }
+
+    private static void drawShape(Graphics2D g, AlcShape shape) {
+        g.setPaint(shape.getPaint());
+        if (shape.getStyle() == AlcConstants.STYLE_STROKE) {
+            g.setStroke(new BasicStroke(shape.getLineWidth(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_BEVEL));
+            g.draw(shape.getPath());
+        } else {
+            g.fill(shape.getPath());
+        }
+    }
+
+    private static void quality(Graphics2D g, AlcCanvas canvas) {
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                canvas.isSmoothing() ? RenderingHints.VALUE_ANTIALIAS_ON : RenderingHints.VALUE_ANTIALIAS_OFF);
+    }
+}

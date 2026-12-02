@@ -44,6 +44,8 @@ public abstract class AlcModule implements AlcConstants {
     protected static AlcAbstractToolBar toolBar;
     /** Access to the Alchemy math class */
     protected static AlcMath math;
+    /** Alchemy Plus: shared audio analysis (input, level, bass, high, beats, BPM) */
+    protected static final AlcAudio audio = AlcAudio.get();
     /** Access to the Alchemy color selector */
     protected static AlcColorSelector colorSelector;
     /** Access to the Alchemy window */

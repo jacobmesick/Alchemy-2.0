@@ -48,6 +48,9 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     //private JButton swatchButton;
     /** The main tool bar inside the toolbar */
     private AlcToolBarMain mainToolBar;
+    /** Alchemy Plus settings panels */
+    private AlcSpoutPanel spoutPanel;
+    private AlcAudioPanel audioPanel;
     /** The swatch tool bar inside the toolbar */
     private AlcToolBarMain swatchToolBar;
     /** The sub toolbar below the main toolbar */
@@ -1004,7 +1007,61 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         // Shortcuts - Modifier Delete/Backspace
         Alchemy.shortcuts.setShortcut(clearButton, KeyEvent.VK_BACK_SPACE, "clearTitle", clearAction, KEY_MODIFIER);
         Alchemy.canvas.getActionMap().put(clearTitle, clearAction);
-        toolBar.add(clearButton);
+        // Alchemy Plus: Clear sits at the right edge (added below), away from the other tools
+
+        //////////////////////////////////////////////////////////////
+        // SPOUT BUTTON (Alchemy Plus)
+        //////////////////////////////////////////////////////////////
+        final AlcToggleButton spoutButton = new AlcToggleButton();
+        AbstractAction spoutAction = new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcSpout spout = AlcSpout.get();
+                if (spoutButton.isSelected()) {
+                    if (!spout.start()) {
+                        spoutButton.setSelected(false);
+                        javax.swing.JOptionPane.showMessageDialog(Alchemy.window,
+                                "Spout could not start: " + spout.getStatus(), "Spout",
+                                javax.swing.JOptionPane.WARNING_MESSAGE);
+                    }
+                } else {
+                    spout.stop();
+                }
+            }
+        };
+        spoutButton.setAction(spoutAction);
+        spoutButton.setup("Spout", "Send the canvas live to Resolume and other Spout apps (right-click for options)",
+                AlcUtil.getUrlPath("spout.png"));
+        spoutButton.addMouseListener(new java.awt.event.MouseAdapter() {
+
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                if (javax.swing.SwingUtilities.isRightMouseButton(e)) {
+                    if (spoutPanel == null) {
+                        spoutPanel = new AlcSpoutPanel(Alchemy.window);
+                    }
+                    spoutPanel.open();
+                }
+            }
+        });
+        toolBar.add(spoutButton);
+
+        //////////////////////////////////////////////////////////////
+        // AUDIO BUTTON (Alchemy Plus)
+        //////////////////////////////////////////////////////////////
+        AbstractAction audioAction = new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (audioPanel == null) {
+                    audioPanel = new AlcAudioPanel(Alchemy.window);
+                }
+                audioPanel.open();
+            }
+        };
+        AlcButton audioButton = new AlcButton(audioAction);
+        audioButton.setup("Audio", "Audio input, beat sensitivity and meters shared by all brushes",
+                AlcUtil.getUrlPath("audio.png"));
+        toolBar.add(audioButton);
 
         //////////////////////////////////////////////////////////////
         // DETACH BUTTON
@@ -1039,8 +1096,18 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
 
         topAlign.add(detachButton);
 
+        // Right edge: Clear, then the detach button
+        JPanel rightSide = new JPanel();
+        rightSide.setOpaque(false);
+        rightSide.setLayout(new FlowLayout(FlowLayout.RIGHT, 10, 8));
+        rightSide.add(clearButton);
+        JPanel rightGroup = new JPanel(new BorderLayout());
+        rightGroup.setOpaque(false);
+        rightGroup.add(rightSide, BorderLayout.CENTER);
+        rightGroup.add(topAlign, BorderLayout.LINE_END);
+
         toolBarGroup.add(toolBar, BorderLayout.LINE_START);
-        toolBarGroup.add(topAlign, BorderLayout.LINE_END);
+        toolBarGroup.add(rightGroup, BorderLayout.LINE_END);
         return toolBarGroup;
     }
 
