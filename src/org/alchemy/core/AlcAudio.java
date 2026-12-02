@@ -36,6 +36,15 @@ public final class AlcAudio {
         void beat(int beatCount, float strength);
     }
 
+    /** Drum-hit types for {@link TransientListener} */
+    public static final int KICK = AlcAudioSpectrum.KICK, SNARE = AlcAudioSpectrum.SNARE, HAT = AlcAudioSpectrum.HAT;
+
+    /** Called on the audio thread for each kick, snare or hi-hat hit - keep it quick. */
+    public interface TransientListener {
+
+        void hit(int type, float strength);
+    }
+
     private static final AlcAudio INSTANCE = new AlcAudio();
     private static final float RATE = 44100f;
 
@@ -62,6 +71,8 @@ public final class AlcAudio {
     private volatile String status = "Off";
 
     private final List<BeatListener> beatListeners = new CopyOnWriteArrayList<BeatListener>();
+    private final List<TransientListener> transientListeners = new CopyOnWriteArrayList<TransientListener>();
+    private final AlcAudioSpectrum spectrum = new AlcAudioSpectrum(RATE);
     private Thread thread;
     private volatile boolean running;
 
@@ -128,6 +139,111 @@ public final class AlcAudio {
 
     public void removeBeatListener(BeatListener l) {
         beatListeners.remove(l);
+    }
+
+    public void addTransientListener(TransientListener l) {
+        transientListeners.add(l);
+    }
+
+    public void removeTransientListener(TransientListener l) {
+        transientListeners.remove(l);
+    }
+
+    // ------------------------------------------------- Engine v2 readers
+
+    /** Spectrum magnitudes 0..1 for {@link #getSpectrumSize()} linear-frequency bins (0 Hz to 22 kHz) */
+    public float[] getSpectrum() {
+        return spectrum.spectrum();
+    }
+
+    public int getSpectrumSize() {
+        return AlcAudioSpectrum.BINS;
+    }
+
+    /** Frequency in Hz at the centre of a spectrum bin */
+    public float getSpectrumHz(int bin) {
+        return spectrum.binToHz(bin);
+    }
+
+    /** Eight EQ bands: 0 Sub, 1 Bass, 2 Low mid, 3 Mid, 4 Upper mid, 5 Presence, 6 Brilliance, 7 Air */
+    public int getBandCount() {
+        return AlcAudioSpectrum.BANDS;
+    }
+
+    /** Energy of an EQ band, 0..1 (auto-gained and smoothed) */
+    public float getBand(int band) {
+        return spectrum.band(band);
+    }
+
+    public String getBandName(int band) {
+        return AlcAudioSpectrum.BAND_NAMES[band];
+    }
+
+    /** Lower and upper edge of a band in Hz */
+    public float getBandLowHz(int band) {
+        return AlcAudioSpectrum.BAND_EDGES[band];
+    }
+
+    public float getBandHighHz(int band) {
+        return AlcAudioSpectrum.BAND_EDGES[band + 1];
+    }
+
+    /** Average spectrum level between two frequencies, 0..1 */
+    public float getRange(float lowHz, float highHz) {
+        return spectrum.range(lowHz, highHz);
+    }
+
+    /** The latest raw waveform, {@link #getWaveformSize()} samples from -1 to 1 (oldest first).
+     *  Pass an array to reuse it, or null for a new one. */
+    public float[] getWaveform(float[] reuse) {
+        return spectrum.waveform(reuse);
+    }
+
+    public int getWaveformSize() {
+        return AlcAudioSpectrum.N;
+    }
+
+    /** Kick drum hits (the same as beats) */
+    public int getKickCount() {
+        return beatCount;
+    }
+
+    /** Snare/clap hits detected so far - compare with a stored value to catch new ones */
+    public int getSnareCount() {
+        return spectrum.hits(SNARE);
+    }
+
+    /** Hi-hat/shaker hits detected so far */
+    public int getHatCount() {
+        return spectrum.hits(HAT);
+    }
+
+    public long msSinceSnare() {
+        return spectrum.msSince(SNARE, System.currentTimeMillis());
+    }
+
+    public long msSinceHat() {
+        return spectrum.msSince(HAT, System.currentTimeMillis());
+    }
+
+    /** Dominant pitch in Hz (70-1000 Hz), or 0 when there is no clear pitch */
+    public float getPitch() {
+        return spectrum.pitchHz();
+    }
+
+    /** How sure the pitch is, 0..1 */
+    public float getPitchConfidence() {
+        return spectrum.pitchConfidence();
+    }
+
+    /** Pitch on a musical (logarithmic) scale: 0 = 70 Hz, 1 = 1000 Hz */
+    public float getPitchNormalized() {
+        float p = spectrum.pitchHz();
+        if (p <= 0) {
+            return 0;
+        }
+        float v = (float) (Math.log(p / 70.0) / Math.log(1000.0 / 70.0));
+        return Math.max(0f, Math.min(1f, v));
     }
 
     // ---------------------------------------------------------- Inputs
@@ -227,6 +343,22 @@ public final class AlcAudio {
     // ====================================================== Engine
 
     private synchronized void start() {
+        // Demo mode for testing without music: java -Dalchemy.audioDemo=true ...
+        if (Boolean.getBoolean("alchemy.audioDemo")) {
+            inputName = "Demo drum loop";
+            running = true;
+            status = "Demo drum loop (128 BPM)";
+            thread = new Thread("Alchemy audio demo") {
+
+                @Override
+                public void run() {
+                    demo();
+                }
+            };
+            thread.setDaemon(true);
+            thread.start();
+            return;
+        }
         List<String> names = getInputNames();
         String pick = null;
         if (inputName != null && names.contains(inputName)) {
@@ -283,6 +415,39 @@ public final class AlcAudio {
             }
         }
         return null;
+    }
+
+    /** Synthetic kick / snare / hi-hat loop with a melody, in real time */
+    private void demo() {
+        java.util.Random r = new java.util.Random();
+        float[] buf = new float[512];
+        double t = 0, beat = 60 / 128.0;
+        double[] notes = {220, 330, 440, 262};
+        double p1 = 0, p2 = 0;
+        long start = System.currentTimeMillis();
+        while (running) {
+            for (int i = 0; i < 512; i++, t += 1 / RATE) {
+                double pb = t % beat;
+                int bi = (int) (t / beat);
+                double kick = Math.exp(-pb * 18) * Math.sin(2 * Math.PI * (50 + 90 * Math.exp(-pb * 30)) * pb);
+                double snare = (bi % 2 == 1) ? Math.exp(-pb * 25) * ((r.nextDouble() * 2 - 1) * 0.8 + 0.3 * Math.sin(2 * Math.PI * 190 * pb)) : 0;
+                double nz = r.nextDouble() * 2 - 1, h1 = nz - p1, h2 = h1 - p2;
+                p1 = nz;
+                p2 = h1;
+                double hat = Math.exp(-(t % (beat / 2)) * 120) * h2 * 0.5;
+                double note = notes[(int) (t / (beat * 4)) % 4];
+                buf[i] = (float) (0.55 * kick + 0.35 * snare + 0.12 * hat + 0.18 * Math.sin(2 * Math.PI * note * t));
+            }
+            long due = start + (long) (t * 1000);
+            long wait = due - System.currentTimeMillis();
+            if (wait > 0) {
+                try {
+                    Thread.sleep(wait);
+                } catch (InterruptedException ex) {
+                }
+            }
+            process(buf, 512, System.currentTimeMillis());
+        }
     }
 
     private void listen(String name) {
@@ -389,6 +554,25 @@ public final class AlcAudio {
                     bl.beat(beatCount, strength);
                 } catch (Exception ex) {
                 }
+            }
+            fireHit(KICK, strength);
+        }
+
+        // Engine v2: spectrum, bands, waveform, snare/hat transients, pitch
+        int hits = spectrum.process(samples, count, now, g, sensitivity, smoothing, autoGain);
+        if ((hits & (1 << SNARE)) != 0) {
+            fireHit(SNARE, spectrum.strength(SNARE));
+        }
+        if ((hits & (1 << HAT)) != 0) {
+            fireHit(HAT, spectrum.strength(HAT));
+        }
+    }
+
+    private void fireHit(int type, float strength) {
+        for (TransientListener tl : transientListeners) {
+            try {
+                tl.hit(type, strength);
+            } catch (Exception ex) {
             }
         }
     }

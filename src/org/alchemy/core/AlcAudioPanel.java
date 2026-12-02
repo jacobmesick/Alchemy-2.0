@@ -43,8 +43,8 @@ class AlcAudioPanel extends JDialog {
     private final JLabel status = new JLabel(" ");
     private final JComboBox inputBox = new JComboBox();
     private final Timer refresh;
-    private int lastBeat;
-    private long flashUntil;
+    private final int[] lastHits = new int[3];
+    private final long[] flashUntil = new long[3];
 
     AlcAudioPanel(java.awt.Frame owner) {
         super(owner, "Audio", false);
@@ -139,13 +139,18 @@ class AlcAudioPanel extends JDialog {
         refresh = new Timer(33, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
-                int b = audio.getBeatCount();
-                if (b != lastBeat) {
-                    lastBeat = b;
-                    flashUntil = System.currentTimeMillis() + 90;
+                int[] now = {audio.getKickCount(), audio.getSnareCount(), audio.getHatCount()};
+                long t = System.currentTimeMillis();
+                for (int i = 0; i < 3; i++) {
+                    if (now[i] != lastHits[i]) {
+                        lastHits[i] = now[i];
+                        flashUntil[i] = t + 90;
+                    }
                 }
                 float bpm = audio.getBpm();
-                status.setText(audio.getStatus() + (bpm > 0 ? String.format("   ~%.0f BPM", bpm) : ""));
+                String note = noteName(audio.getPitch(), audio.getPitchConfidence());
+                status.setText(audio.getStatus() + (bpm > 0 ? String.format("   ~%.0f BPM", bpm) : "")
+                        + (note != null ? "   pitch " + note : ""));
                 meter.repaint();
             }
         });
@@ -203,37 +208,59 @@ class AlcAudioPanel extends JDialog {
         return row + 1;
     }
 
-    /** Level / Bass / High bars and a beat light */
+    private static final String[] NOTES = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+
+    private static String noteName(float hz, float confidence) {
+        if (hz <= 0 || confidence < 0.6f) {
+            return null;
+        }
+        int midi = Math.round(69 + 12 * (float) (Math.log(hz / 440.0) / Math.log(2)));
+        return NOTES[((midi % 12) + 12) % 12] + (midi / 12 - 1) + String.format(" (%.0f Hz)", hz);
+    }
+
+    /** Eight EQ band bars, an overall level bar and Kick / Snare / Hat lights */
     private class Meter extends JComponent {
 
         Meter() {
-            setPreferredSize(new Dimension(320, 64));
+            setPreferredSize(new Dimension(340, 92));
         }
 
         @Override
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0;
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            String[] names = {"Level", "Bass", "High"};
-            float[] vals = {audio.getLevel(), audio.getBass(), audio.getHigh()};
-            int barX = 48, barW = getWidth() - barX - 50;
-            for (int i = 0; i < 3; i++) {
-                int y = 4 + i * 20;
+            int bands = audio.getBandCount();
+            int areaW = getWidth() - 62, top = 4, h = 62;
+            int bw = areaW / bands;
+            g.setFont(getFont().deriveFont(Font.PLAIN, 9f));
+            String[] shortNames = {"Sub", "Bass", "LoMid", "Mid", "HiMid", "Pres", "Brill", "Air"};
+            for (int i = 0; i < bands; i++) {
+                int x = i * bw;
+                g.setColor(new Color(228, 228, 228));
+                g.fillRoundRect(x + 2, top, bw - 4, h, 5, 5);
+                int vh = Math.round(h * audio.getBand(i));
+                g.setColor(i < 2 ? new Color(60, 60, 60) : new Color(125, 125, 125));
+                g.fillRoundRect(x + 2, top + h - vh, bw - 4, vh, 5, 5);
                 g.setColor(Color.DARK_GRAY);
-                g.drawString(names[i], 0, y + 12);
-                g.setColor(new Color(225, 225, 225));
-                g.fillRoundRect(barX, y, barW, 14, 6, 6);
-                g.setColor(i == 1 ? new Color(70, 70, 70) : new Color(130, 130, 130));
-                g.fillRoundRect(barX, y, Math.round(barW * vals[i]), 14, 6, 6);
+                g.drawString(shortNames[i], x + 3, top + h + 12);
             }
-            // Beat light
-            boolean on = System.currentTimeMillis() < flashUntil;
-            int cx = getWidth() - 36;
-            g.setColor(on ? new Color(40, 40, 40) : new Color(220, 220, 220));
-            g.fillOval(cx, 14, 30, 30);
-            g.setColor(on ? Color.WHITE : Color.GRAY);
-            g.setFont(getFont().deriveFont(Font.BOLD, 10f));
-            g.drawString("BEAT", cx + 3, 33);
+            // overall level as a thin bar along the bottom
+            g.setColor(new Color(228, 228, 228));
+            g.fillRect(2, top + h + 16, areaW - 4, 4);
+            g.setColor(new Color(90, 90, 90));
+            g.fillRect(2, top + h + 16, Math.round((areaW - 4) * audio.getLevel()), 4);
+            // hit lights
+            String[] labels = {"KICK", "SNARE", "HAT"};
+            long t = System.currentTimeMillis();
+            for (int i = 0; i < 3; i++) {
+                boolean on = t < flashUntil[i];
+                int y = top + i * 27;
+                g.setColor(on ? new Color(40, 40, 40) : new Color(222, 222, 222));
+                g.fillRoundRect(areaW + 6, y, 52, 22, 10, 10);
+                g.setColor(on ? Color.WHITE : Color.GRAY);
+                g.setFont(getFont().deriveFont(Font.BOLD, 9f));
+                g.drawString(labels[i], areaW + 13, y + 15);
+            }
         }
     }
 }
