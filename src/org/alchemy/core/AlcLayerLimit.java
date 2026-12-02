@@ -1,0 +1,237 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.prefs.Preferences;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+
+/**
+ * Stroke limit for Alchemy 2.0: keeps only the newest N strokes on the canvas
+ * and deletes the oldest (lowest) ones as new strokes are drawn - an endless
+ * canvas for live shows that never bogs the computer down.
+ *
+ * A "stroke" is everything one pen-down to pen-up added, whichever brush drew
+ * it (a Kintsugi crack with all its branches, a smoke vent with its puffs...).
+ * Live brushes notice when their stroke is removed and stop animating it.
+ */
+public final class AlcLayerLimit {
+
+    private static final AlcLayerLimit INSTANCE = new AlcLayerLimit();
+
+    public static AlcLayerLimit get() {
+        return INSTANCE;
+    }
+
+    public static final int MIN = 35, MAX = 350;
+    private final Preferences prefs = Preferences.userRoot().node("org/alchemy/layers");
+    private int limit;
+    private boolean enabled;
+    private final List<List<AlcShape>> strokes = new ArrayList<List<AlcShape>>();   // oldest first
+    private IdentityHashMap<AlcShape, Boolean> before;
+    private Runnable onChange;
+
+    private AlcLayerLimit() {
+        limit = Math.max(MIN, Math.min(MAX, prefs.getInt("limit", 150)));
+        enabled = prefs.getBoolean("enabled", false);
+    }
+
+    public int getLimit() {
+        return limit;
+    }
+
+    public void setLimit(int v) {
+        limit = Math.max(MIN, Math.min(MAX, v));
+        prefs.putInt("limit", limit);
+        enforce();
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public void setEnabled(boolean on) {
+        enabled = on;
+        prefs.putBoolean("enabled", on);
+        enforce();
+    }
+
+    /** Number of strokes currently on the canvas (that were drawn since start or the last clear). */
+    public int getStrokeCount() {
+        prune();
+        return strokes.size();
+    }
+
+    void setOnChange(Runnable r) {
+        onChange = r;
+    }
+
+    // ------------------------------------------------- canvas hooks
+
+    /** Pen down: remember what is already there (called before the brushes see the event). */
+    void strokeStarted() {
+        before = AlcStrokeRecorder.onCanvas();
+    }
+
+    /** Pen up: brushes (and affects) may still add shapes for a moment, so look a little later. */
+    void strokeFinished() {
+        final IdentityHashMap<AlcShape, Boolean> snap = before;
+        before = null;
+        if (snap == null) {
+            return;
+        }
+        Timer t = new Timer(160, new java.awt.event.ActionListener() {
+
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                List<AlcShape> added = new ArrayList<AlcShape>();
+                IdentityHashMap<AlcShape, Boolean> taken = new IdentityHashMap<AlcShape, Boolean>();
+                for (List<AlcShape> s : strokes) {
+                    for (AlcShape sh : s) {
+                        taken.put(sh, Boolean.TRUE);
+                    }
+                }
+                for (AlcShape s : AlcStrokeRecorder.onCanvas().keySet()) {
+                    if (!snap.containsKey(s) && !taken.containsKey(s)) {
+                        added.add(s);
+                    }
+                }
+                if (!added.isEmpty()) {
+                    strokes.add(added);
+                }
+                enforce();
+            }
+        });
+        t.setRepeats(false);
+        t.start();
+    }
+
+    void cleared() {
+        strokes.clear();
+        before = null;
+        changed();
+    }
+
+    // ------------------------------------------------- trimming
+
+    /** Forget strokes that undo (or a brush) already removed completely. */
+    private void prune() {
+        if (strokes.isEmpty()) {
+            return;
+        }
+        IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
+        for (int i = strokes.size() - 1; i >= 0; i--) {
+            boolean any = false;
+            for (AlcShape s : strokes.get(i)) {
+                if (on.containsKey(s)) {
+                    any = true;
+                    break;
+                }
+            }
+            if (!any) {
+                strokes.remove(i);
+            }
+        }
+    }
+
+    /** Delete the oldest strokes until no more than the limit remain. */
+    public void enforce() {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(new Runnable() {
+
+                public void run() {
+                    enforce();
+                }
+            });
+            return;
+        }
+        prune();
+        if (!enabled || strokes.size() <= limit || Alchemy.canvas == null) {
+            changed();
+            return;
+        }
+        IdentityHashMap<AlcShape, Boolean> gone = new IdentityHashMap<AlcShape, Boolean>();
+        int drop = strokes.size() - limit;
+        for (int i = 0; i < drop; i++) {
+            for (AlcShape s : strokes.get(0)) {
+                gone.put(s, Boolean.TRUE);
+            }
+            strokes.remove(0);
+        }
+        AlcCanvas c = Alchemy.canvas;
+        // indexes being removed from the committed list, for the undo bookkeeping
+        List<Integer> removedIdx = new ArrayList<Integer>();
+        for (int i = 0; i < c.shapes.size(); i++) {
+            if (gone.containsKey(c.shapes.get(i))) {
+                removedIdx.add(i);
+            }
+        }
+        removeFrom(c.shapes, gone);
+        removeFrom(c.createShapes, gone);
+        removeFrom(c.affectShapes, gone);
+        fixUndo(c, removedIdx);
+        c.redraw(true);
+        changed();
+    }
+
+    private static void removeFrom(List<AlcShape> list, IdentityHashMap<AlcShape, Boolean> gone) {
+        for (int i = list.size() - 1; i >= 0; i--) {
+            if (gone.containsKey(list.get(i))) {
+                list.remove(i);
+            }
+        }
+    }
+
+    /** Undo keeps the start index and size of each stroke: shift them past the removed shapes. */
+    private static void fixUndo(AlcCanvas c, List<Integer> removed) {
+        if (removed.isEmpty() || c.shapeGroups == null) {
+            return;
+        }
+        int n = Math.min(c.shapeGroups.size(), c.shapeGroupsSize.size());
+        List<Integer> starts = new ArrayList<Integer>(), sizes = new ArrayList<Integer>();
+        for (int g = 0; g < n; g++) {
+            int start = c.shapeGroups.get(g), size = c.shapeGroupsSize.get(g);
+            int below = 0, inside = 0;
+            for (int idx : removed) {
+                if (idx < start) {
+                    below++;
+                } else if (idx < start + size) {
+                    inside++;
+                }
+            }
+            int newSize = size - inside;
+            if (newSize > 0) {
+                starts.add(Math.max(0, start - below));
+                sizes.add(newSize);
+            }
+        }
+        // a stroke still being drawn has a start but no size yet: keep it, shifted
+        for (int g = n; g < c.shapeGroups.size(); g++) {
+            int start = c.shapeGroups.get(g), below = 0;
+            for (int idx : removed) {
+                if (idx < start) {
+                    below++;
+                }
+            }
+            starts.add(Math.max(0, start - below));
+        }
+        c.shapeGroups.clear();
+        c.shapeGroups.addAll(starts);
+        c.shapeGroupsSize.clear();
+        c.shapeGroupsSize.addAll(sizes);
+    }
+
+    private void changed() {
+        if (onChange != null) {
+            onChange.run();
+        }
+    }
+}

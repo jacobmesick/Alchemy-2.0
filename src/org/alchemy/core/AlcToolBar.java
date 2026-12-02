@@ -51,6 +51,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     /** Alchemy 2.0 settings panels */
     private AlcSpoutPanel spoutPanel;
     private AlcAudioPanel audioPanel;
+    private AlcLayersPanel layersPanel;
     /** The swatch tool bar inside the toolbar */
     private AlcToolBarMain swatchToolBar;
     /** The sub toolbar below the main toolbar */
@@ -1086,6 +1087,22 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         });
         Alchemy.shortcuts.setShortcut(null, KeyEvent.VK_ENTER, "Freeze", freezeAction);
         toolBar.add(freezeButton);
+
+        //////////////////////////////////////////////////////////////
+        // LAYERS BUTTON (Alchemy 2.0): stroke limit
+        //////////////////////////////////////////////////////////////
+        AlcButton layersButton = new AlcButton(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (layersPanel == null) {
+                    layersPanel = new AlcLayersPanel(Alchemy.window);
+                }
+                layersPanel.open();
+            }
+        });
+        layersButton.setup("Layers", "Stroke limit: keep only the newest 35-350 strokes, deleting the oldest",
+                AlcUtil.getUrlPath("layers.png"));
+        toolBar.add(layersButton);
 
         //////////////////////////////////////////////////////////////
         // FOLDER BUTTONS (Alchemy 2.0): shape files and textures

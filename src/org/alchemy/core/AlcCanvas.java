@@ -591,6 +591,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** Clear all shapes and then redraws the canvas */
     public void clear() {
+        AlcLayerLimit.get().cleared();
         shapes.clear();
         createShapes.clear();
         affectShapes.clear();
@@ -1674,6 +1675,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     }
     
     public void startUndoGroup(){
+        AlcLayerLimit.get().strokeStarted();
         lastShapesSize = shapes.size();
         if(drawUnder){//drawUnder){
             shapeGroups.add(0);
@@ -1684,6 +1686,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     
     public void finishUndoGroup(){
         if(undoDepth>0){Alchemy.toolBar.enableUndo();}
+        AlcLayerLimit.get().strokeFinished();
 
         int groupSize = shapes.size() - lastShapesSize;
         shapeGroupsSize.add(groupSize);
