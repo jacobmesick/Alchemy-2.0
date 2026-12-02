@@ -1064,6 +1064,30 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         toolBar.add(audioButton);
 
         //////////////////////////////////////////////////////////////
+        // FREEZE BUTTON (Alchemy 2.0 Live -> Bake)
+        //////////////////////////////////////////////////////////////
+        AbstractAction freezeAction = new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcLive.get().freeze();
+            }
+        };
+        final AlcButton freezeButton = new AlcButton(freezeAction);
+        freezeButton.setup("Freeze", "Bake live strokes into permanent shapes - Enter key or a MIDI button (right-click to learn)",
+                AlcUtil.getUrlPath("freeze.png"));
+        freezeButton.addMouseListener(new java.awt.event.MouseAdapter() {
+
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                if (javax.swing.SwingUtilities.isRightMouseButton(e)) {
+                    AlcFreezeLearn.show(freezeButton);
+                }
+            }
+        });
+        Alchemy.shortcuts.setShortcut(null, KeyEvent.VK_ENTER, "Freeze", freezeAction);
+        toolBar.add(freezeButton);
+
+        //////////////////////////////////////////////////////////////
         // DETACH BUTTON
         //////////////////////////////////////////////////////////////
 

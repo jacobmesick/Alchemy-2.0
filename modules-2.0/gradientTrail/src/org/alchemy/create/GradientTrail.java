@@ -70,6 +70,13 @@ public class GradientTrail extends AlcModule implements AlcConstants {
 
     @Override
     protected void setup() {
+        // Freeze (Enter / MIDI / toolbar): bake current strokes - they keep their look and stop moving
+        org.alchemy.core.AlcLive.get().addListener(new org.alchemy.core.AlcLive.Listener() {
+
+            public void freeze() {
+                trail.clear();
+            }
+        });
         createSubToolBarSection();
         toolBar.addSubToolBarSection(subToolBarSection);
         liveTimer = new Timer(50, new ActionListener() {

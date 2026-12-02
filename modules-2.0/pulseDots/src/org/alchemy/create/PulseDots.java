@@ -91,6 +91,13 @@ public class PulseDots extends AlcModule implements AlcConstants {
         createSubToolBarSection();
         toolBar.addSubToolBarSection(subToolBarSection);
         audio.use();   // start the shared audio engine
+        // Freeze (Enter / MIDI / toolbar): bake current strokes - they keep their look and stop moving
+        org.alchemy.core.AlcLive.get().addListener(new org.alchemy.core.AlcLive.Listener() {
+
+            public void freeze() {
+                strokes.clear();
+            }
+        });
         animator = new Timer(33, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {

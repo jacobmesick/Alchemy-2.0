@@ -19,11 +19,6 @@ import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.prefs.Preferences;
-import javax.sound.midi.MidiDevice;
-import javax.sound.midi.MidiMessage;
-import javax.sound.midi.MidiSystem;
-import javax.sound.midi.Receiver;
-import javax.sound.midi.ShortMessage;
 import javax.swing.SwingUtilities;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
@@ -45,7 +40,6 @@ public class MidiBrush extends AlcModule {
 
     private AlcToolBarSubSection subToolBarSection;
     private AlcSubLabel statusLabel;
-    private final List<MidiDevice> openDevices = new ArrayList<MidiDevice>();
     private volatile int learnIndex = -1;
     private final Preferences prefs = Preferences.userRoot().node("org/alchemy/midiBrush");
 
@@ -111,7 +105,7 @@ public class MidiBrush extends AlcModule {
         rescanButton.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
-                closeMidi();
+                org.alchemy.core.AlcMidi.get().close();
                 openMidi();
             }
         });
@@ -123,38 +117,36 @@ public class MidiBrush extends AlcModule {
 
     // ---------------------------------------------------------------- MIDI
 
-    private void openMidi() {
-        if (!openDevices.isEmpty()) {
-            return;
-        }
-        MidiDevice.Info[] infos = MidiSystem.getMidiDeviceInfo();
-        for (MidiDevice.Info info : infos) {
-            try {
-                MidiDevice device = MidiSystem.getMidiDevice(info);
-                // Inputs have transmitters; skip the Java synth/sequencer
-                if (device.getMaxTransmitters() == 0
-                        || device instanceof javax.sound.midi.Sequencer
-                        || device instanceof javax.sound.midi.Synthesizer) {
-                    continue;
-                }
-                device.open();
-                device.getTransmitter().setReceiver(new CcReceiver());
-                openDevices.add(device);
-            } catch (Exception ex) {
-                // Device busy or unavailable - skip it
+    // Uses Alchemy 2.0's shared MIDI input (org.alchemy.core.AlcMidi) so the
+    // Freeze button and other brushes can use the same controller at once.
+    private final org.alchemy.core.AlcMidi.Listener ccListener = new org.alchemy.core.AlcMidi.Listener() {
+
+        public void control(int id, int data) {
+            if (id < org.alchemy.core.AlcMidi.CC) {
+                return;  // notes (buttons) are not used by this brush
             }
+            receiveCc(id - org.alchemy.core.AlcMidi.CC, data);
+        }
+    };
+    private boolean listening = false;
+
+    private void openMidi() {
+        org.alchemy.core.AlcMidi midi = org.alchemy.core.AlcMidi.get();
+        midi.use();
+        if (!listening) {
+            midi.addListener(ccListener);
+            listening = true;
         }
         updateStatus();
     }
 
     private void closeMidi() {
-        for (MidiDevice d : openDevices) {
-            try {
-                d.close();
-            } catch (Exception ex) {
-            }
+        org.alchemy.core.AlcMidi.get().removeListener(ccListener);
+        listening = false;
+        // Release the devices for other apps unless Freeze still needs its MIDI button
+        if (org.alchemy.core.AlcLive.get().getMidiControl() < 0) {
+            org.alchemy.core.AlcMidi.get().close();
         }
-        openDevices.clear();
         updateStatus();
     }
 
@@ -165,11 +157,8 @@ public class MidiBrush extends AlcModule {
         final String text;
         if (learnIndex >= 0) {
             text = "Move a control for " + NAMES[learnIndex] + "...";
-        } else if (openDevices.isEmpty()) {
-            text = "MIDI: none found";
         } else {
-            String n = openDevices.get(0).getDeviceInfo().getName();
-            text = "MIDI: " + n + (openDevices.size() > 1 ? " +" + (openDevices.size() - 1) : "");
+            text = "MIDI: " + org.alchemy.core.AlcMidi.get().getStatus();
         }
         SwingUtilities.invokeLater(new Runnable() {
 
@@ -179,52 +168,36 @@ public class MidiBrush extends AlcModule {
         });
     }
 
-    private class CcReceiver implements Receiver {
+    private void receiveCc(int number, int data) {
+        if (learnIndex >= 0) {
+            int i = learnIndex;
+            cc[i] = number;
+            prefs.putInt("cc" + i, number);
+            final AlcSubSlider s = sliders[i];
+            final String tip = NAMES[i] + " (MIDI CC " + number + ")";
+            SwingUtilities.invokeLater(new Runnable() {
 
-        public void send(MidiMessage message, long timeStamp) {
-            if (!(message instanceof ShortMessage)) {
-                return;
-            }
-            ShortMessage sm = (ShortMessage) message;
-            if (sm.getCommand() != ShortMessage.CONTROL_CHANGE) {
-                return;
-            }
-            int number = sm.getData1();
-            int data = sm.getData2();
+                public void run() {
+                    s.setToolTipText(tip);
+                }
+            });
+            learnIndex = (i + 1 >= NAMES.length) ? -1 : i + 1;
+            updateStatus();
+            return;
+        }
 
-            if (learnIndex >= 0) {
-                int i = learnIndex;
-                cc[i] = number;
-                prefs.putInt("cc" + i, number);
+        for (int i = 0; i < NAMES.length; i++) {
+            if (cc[i] == number) {
+                final int v = MIN[i] + Math.round((MAX[i] - MIN[i]) * (data / 127f));
+                value[i] = v;
                 final AlcSubSlider s = sliders[i];
-                final String tip = NAMES[i] + " (MIDI CC " + number + ")";
                 SwingUtilities.invokeLater(new Runnable() {
 
                     public void run() {
-                        s.setToolTipText(tip);
+                        s.setValue(v);
                     }
                 });
-                learnIndex = (i + 1 >= NAMES.length) ? -1 : i + 1;
-                updateStatus();
-                return;
             }
-
-            for (int i = 0; i < NAMES.length; i++) {
-                if (cc[i] == number) {
-                    final int v = MIN[i] + Math.round((MAX[i] - MIN[i]) * (data / 127f));
-                    value[i] = v;
-                    final AlcSubSlider s = sliders[i];
-                    SwingUtilities.invokeLater(new Runnable() {
-
-                        public void run() {
-                            s.setValue(v);
-                        }
-                    });
-                }
-            }
-        }
-
-        public void close() {
         }
     }
 
