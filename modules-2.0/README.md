@@ -9,6 +9,7 @@ New brushes for Alchemy 2.0. Build one with:
 | midiBrush | Create | Size, jitter, hue, opacity and radial symmetry on MIDI knobs/faders (MIDI learn) |
 | flowField | Create | Particles trace a drifting noise field |
 | gradientTrail | Create | Strokes age along a two-colour gradient; oldest fade out; optional live/BPM ageing |
+| oscilloscopeRibbon | Create | The live waveform rides along your stroke (Sync like a scope trigger); Ribbon fill; Feedback leaves drifting, fading echoes; baked by Freeze |
 | pulseDots | Create | Dotted strokes whose dots march, jump and swell with the music (uses the shared audio engine) |
 | frequencyComb | Create | A live spectrum analyser bent along your stroke (bass to treble); Teeth or filled Skyline, Mirror, Tilt; baked by Freeze |
 | transientStamp | Create | Stamps shapes from the `shapes` folder (PDF paths, whole SVG files) on kick / snare / hat; Walk steps along the last stroke with the pen up; Fade for live use |
