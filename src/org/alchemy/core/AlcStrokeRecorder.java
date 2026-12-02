@@ -1,0 +1,134 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.event.MouseEvent;
+import java.awt.geom.Point2D;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Records a pen stroke for Alchemy 2.0 brushes and shows a faint guide line
+ * while drawing. Call press / drag / release from the module's mouse handlers.
+ */
+public final class AlcStrokeRecorder implements AlcConstants {
+
+    private final List<Point2D.Float> points = new ArrayList<Point2D.Float>();
+    private AlcShape preview;
+    private final float minStep;
+
+    public AlcStrokeRecorder(float minStep) {
+        this.minStep = minStep;
+    }
+
+    public void press(MouseEvent e) {
+        points.clear();
+        points.add(new Point2D.Float(e.getX(), e.getY()));
+        preview = new AlcShape(new Point2D.Float(e.getX(), e.getY()));
+        preview.setStyle(STYLE_STROKE);
+        preview.setLineWidth(1);
+        preview.setAlpha(80);
+        Alchemy.canvas.guideShapes.add(preview);
+        Alchemy.canvas.redraw();
+    }
+
+    public void drag(MouseEvent e) {
+        if (points.isEmpty()) {
+            return;
+        }
+        Point2D.Float p = new Point2D.Float(e.getX(), e.getY());
+        if (p.distance(points.get(points.size() - 1)) >= minStep) {
+            points.add(p);
+            if (preview != null) {
+                preview.curveTo(p);
+            }
+            Alchemy.canvas.redraw();
+        }
+    }
+
+    /** Ends the stroke, removes the guide and returns its points (at least one). */
+    public List<Point2D.Float> release(MouseEvent e) {
+        if (preview != null) {
+            Alchemy.canvas.guideShapes.remove(preview);
+            preview = null;
+        }
+        List<Point2D.Float> out = new ArrayList<Point2D.Float>(points);
+        if (out.isEmpty()) {
+            out.add(new Point2D.Float(e.getX(), e.getY()));
+        }
+        points.clear();
+        return out;
+    }
+
+    /** The points of the stroke so far (live view). */
+    public List<Point2D.Float> current() {
+        return points;
+    }
+
+    /** Evenly spaced copy of a stroke. */
+    public static List<Point2D.Float> resample(List<Point2D.Float> pts, float step) {
+        List<Point2D.Float> out = new ArrayList<Point2D.Float>();
+        if (pts.isEmpty()) {
+            return out;
+        }
+        out.add(pts.get(0));
+        float carry = 0;
+        for (int i = 1; i < pts.size(); i++) {
+            Point2D.Float a = pts.get(i - 1), b = pts.get(i);
+            float d = (float) a.distance(b);
+            if (d <= 0) {
+                continue;
+            }
+            float pos = step - carry;
+            while (pos <= d) {
+                float t = pos / d;
+                out.add(new Point2D.Float(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t));
+                pos += step;
+            }
+            carry = d - (pos - step);
+        }
+        Point2D.Float last = pts.get(pts.size() - 1);
+        if (out.get(out.size() - 1).distance(last) > 0.5) {
+            out.add(last);
+        }
+        return out;
+    }
+
+    /** Remove shapes from the canvas by identity. */
+    public static void removeShapes(java.util.Collection<AlcShape> gone) {
+        if (gone.isEmpty()) {
+            return;
+        }
+        java.util.IdentityHashMap<AlcShape, Boolean> set = new java.util.IdentityHashMap<AlcShape, Boolean>();
+        for (AlcShape s : gone) {
+            set.put(s, Boolean.TRUE);
+        }
+        java.util.Iterator<AlcShape> it = Alchemy.canvas.shapes.iterator();
+        while (it.hasNext()) {
+            if (set.containsKey(it.next())) {
+                it.remove();
+            }
+        }
+    }
+
+    /** Identity set of every shape on the canvas, to notice undo / clear. */
+    public static java.util.IdentityHashMap<AlcShape, Boolean> onCanvas() {
+        java.util.IdentityHashMap<AlcShape, Boolean> m = new java.util.IdentityHashMap<AlcShape, Boolean>();
+        for (AlcShape s : Alchemy.canvas.shapes) {
+            m.put(s, Boolean.TRUE);
+        }
+        for (AlcShape s : Alchemy.canvas.createShapes) {
+            m.put(s, Boolean.TRUE);
+        }
+        for (AlcShape s : Alchemy.canvas.affectShapes) {
+            m.put(s, Boolean.TRUE);
+        }
+        return m;
+    }
+}

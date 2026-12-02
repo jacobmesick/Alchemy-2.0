@@ -15,6 +15,11 @@ New brushes for Alchemy 2.0. Build one with:
 | lightning | Create | Forking lightning strikes along your stroke (or down from the top on a click) on kick/snare/hat; Chaos, Forks, Fade, Flicker re-strikes, Hold, Electric colours + Halo; baked by Freeze |
 | voronoiShatter | Create | Draw a loop: it becomes Voronoi shards that burst outward on kicks and spring back (or Scatter); Cells, Focus, Gap, Spin, Outline; baked by Freeze |
 | voronoiWeave | Create | A living Voronoi cell mesh along your stroke that wobbles with the music and jolts on kicks; Web or filled cells, Nuclei; baked by Freeze |
+| inkBleed | Create | Watercolour / ink washes from many faint layers that bleed outward with the bass and pulse on kicks, then dry; Ink (capillary), Edge rim |
+| harmonicSmoke | Create | A smoke vent (line or click): puffs pour out with the level, burst on kicks, curl through Perlin turbulence; Harmonic colours follow pitch |
+| perlinFlow | Create | Streamlines through drifting Perlin currents; Drift with the music, kicks swing the field, bass lengthens lines |
+| harmonicStipple | Create | Stippled shading that builds with the music: bass big dots, mids medium, hats fine grain that twinkles |
+| chromaticAberration | Affect | Strokes from any brush split into two coloured ghosts with the level and snares; colours follow pitch (or red/cyan) |
 | frequencyComb | Create | A live spectrum analyser bent along your stroke (bass to treble); Teeth or filled Skyline, Mirror, Tilt; baked by Freeze |
 | livingPulse | Affect | Every stroke drawn while it is on (any brush) breathes with the music: Swell, Kick, Wobble, Flicker, Stagger; baked by Freeze |
 | transientStamp | Create | Stamps shapes from the `shapes` folder (PDF paths, whole SVG files) on kick / snare / hat; Walk steps along the last stroke with the pen up; Fade for live use |
@@ -34,4 +39,7 @@ shape. New strokes start live again.
 - `AlcStamps.get()` - unit-size stamp outlines from the `shapes` folder
 - `AlcSvg.read(file)` - outlines from an SVG file
 - `AlcVoronoi.cells(...)` - fast Voronoi cells (a few hundred per frame), inset, to path
+- `AlcNoise` - Perlin noise and fractal noise
+- `AlcSubControls` - one-line sliders and toggles for the sub-toolbar
+- `AlcStrokeRecorder` - stroke recording with a guide line, resampling, canvas helpers
 - `textures` folder - background images listed in View > Textures
