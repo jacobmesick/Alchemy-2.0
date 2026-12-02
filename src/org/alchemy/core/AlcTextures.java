@@ -102,6 +102,24 @@ final class AlcTextures {
         return true;
     }
 
+    /** The stamp shapes folder (PDF and SVG), created if missing. */
+    static File shapesFolder() {
+        File f = new File("shapes");
+        if (!f.exists()) {
+            f.mkdirs();
+        }
+        return f;
+    }
+
+    /** Open a folder in Explorer / Finder. */
+    static void openFolder(File dir) {
+        try {
+            java.awt.Desktop.getDesktop().open(dir.getAbsoluteFile());
+        } catch (Exception ex) {
+            AlcUtil.showConfirmDialog("Folder", "<html>Could not open the folder:<br>" + dir.getAbsolutePath() + "</html>");
+        }
+    }
+
     /** View > Textures menu, rebuilt from the folder each time it opens. */
     static JMenu createMenu() {
         final JMenu menu = new JMenu("Textures");
@@ -132,11 +150,7 @@ final class AlcTextures {
                 JMenuItem open = new JMenuItem(new AbstractAction("Open Textures Folder...") {
 
                     public void actionPerformed(ActionEvent ev) {
-                        try {
-                            java.awt.Desktop.getDesktop().open(folder().getAbsoluteFile());
-                        } catch (Exception ex) {
-                            System.out.println("Textures folder: " + folder().getAbsolutePath());
-                        }
+                        openFolder(folder());
                     }
                 });
                 open.setFont(AlcConstants.FONT_MEDIUM);
