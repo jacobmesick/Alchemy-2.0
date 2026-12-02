@@ -53,6 +53,7 @@ public final class AlcSpout {
     private int committedCount = -1;
     private AlcShape committedLast;
     private long committedSig;
+    private int committedRedraws = -1;
 
     private AlcSpout() {
         fps = prefs.getInt("fps", 30);
@@ -225,6 +226,13 @@ public final class AlcSpout {
         // Brushes like Gradient Trail recolour old strokes while adding new ones
         if (committedCount >= 0 && n >= committedCount && signature(shapes, committedCount) != committedSig) {
             appendOnly = false;
+        }
+        // Live brushes move, fade and recolour shapes in place and then ask for a full redraw
+        int redraws = canvas.fullRedraws;
+        if (redraws != committedRedraws) {
+            appendOnly = false;
+            committedRedraws = redraws;
+            committedCount = -1;
         }
         if (!sizeChanged && n == committedCount && appendOnly) {
             return;

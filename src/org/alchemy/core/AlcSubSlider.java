@@ -27,6 +27,21 @@ import javax.swing.event.ChangeListener;
 public class AlcSubSlider extends JPanel implements AlcConstants {
 
     private AlcSliderCustom slider;
+    private final String title;
+    private final int min, max;
+
+    /** Alchemy 2.0: name and range, for MIDI learn and presets */
+    public String getTitle() {
+        return title;
+    }
+
+    public int getMin() {
+        return min;
+    }
+
+    public int getMax() {
+        return max;
+    }
 
     /** Sub tool bar slider
      * 
@@ -36,6 +51,9 @@ public class AlcSubSlider extends JPanel implements AlcConstants {
      * @param value    The start value of the slider
      */
     public AlcSubSlider(String title, int min, int max, int value) {
+        this.title = title;
+        this.min = min;
+        this.max = max;
 
         // Top Left Bottom Right
         this.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 2));

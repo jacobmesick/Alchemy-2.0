@@ -52,6 +52,23 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     private AlcSpoutPanel spoutPanel;
     private AlcAudioPanel audioPanel;
     private AlcLayersPanel layersPanel;
+    private AlcSettingsWindow autoWindow, motionWindow;
+    /** Alchemy 2.0: the Create menu items, so presets can switch brush from MIDI */
+    private final java.util.List<AlcRadioButtonMenuItem> createMenuItems = new java.util.ArrayList<AlcRadioButtonMenuItem>();
+
+    /** Select a Create module, as if chosen from the Create menu */
+    void selectCreate(int index) {
+        if (Alchemy.plugins.currentCreate == index) {
+            return;
+        }
+        removeSubToolBarSection(0);
+        Alchemy.plugins.setCurrentCreate(index);
+        for (AlcRadioButtonMenuItem item : createMenuItems) {
+            if (item.getIndex() == index) {
+                item.setSelected(true);
+            }
+        }
+    }
     /** The swatch tool bar inside the toolbar */
     private AlcToolBarMain swatchToolBar;
     /** The sub toolbar below the main toolbar */
@@ -832,6 +849,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
 
                 createMenuItem.setAction(createMenuItemAction);
                 createMenuItem.setup(currentModule);
+                createMenuItems.add(createMenuItem);
 
                 if (createCount == 0) {
                     createMenuItem.setSelected(true);
@@ -1103,6 +1121,77 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         layersButton.setup("Layers", "Stroke limit: keep only the newest 35-350 strokes, deleting the oldest",
                 AlcUtil.getUrlPath("layers.png"));
         toolBar.add(layersButton);
+
+        //////////////////////////////////////////////////////////////
+        // PRESETS, AUTO-DRAW, MOTION (Alchemy 2.0)
+        //////////////////////////////////////////////////////////////
+        final AlcButton presetsButton = new AlcButton(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcPresets.showMenu((java.awt.Component) e.getSource());
+            }
+        });
+        presetsButton.setup("Presets", "Save and recall brush settings; learn a MIDI pad for each preset",
+                AlcUtil.getUrlPath("presets.png"));
+        toolBar.add(presetsButton);
+
+        final AlcToggleButton autoButton = new AlcToggleButton();
+        autoButton.setAction(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcAutoDraw.get().setEnabled(autoButton.isSelected());
+            }
+        });
+        autoButton.setup("Auto", "Redraw your last stroke on the beat, a little different each time (right-click for options)",
+                AlcUtil.getUrlPath("auto.png"));
+        autoButton.addMouseListener(new java.awt.event.MouseAdapter() {
+
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                if (javax.swing.SwingUtilities.isRightMouseButton(e)) {
+                    if (autoWindow == null) {
+                        autoWindow = AlcSettingsWindow.auto();
+                    }
+                    autoWindow.open();
+                }
+            }
+        });
+        AlcAutoDraw.get().setOnChange(new Runnable() {
+
+            public void run() {
+                autoButton.setSelected(AlcAutoDraw.get().isEnabled());
+            }
+        });
+        toolBar.add(autoButton);
+
+        final AlcToggleButton motionButton = new AlcToggleButton();
+        motionButton.setAction(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcMotion.get().setEnabled(motionButton.isSelected());
+            }
+        });
+        motionButton.setup("Motion", "Slowly turn, zoom and drift everything drawn - a feedback tunnel (right-click for options)",
+                AlcUtil.getUrlPath("motion.png"));
+        motionButton.addMouseListener(new java.awt.event.MouseAdapter() {
+
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                if (javax.swing.SwingUtilities.isRightMouseButton(e)) {
+                    if (motionWindow == null) {
+                        motionWindow = AlcSettingsWindow.motion();
+                    }
+                    motionWindow.open();
+                }
+            }
+        });
+        AlcMotion.get().setOnChange(new Runnable() {
+
+            public void run() {
+                motionButton.setSelected(AlcMotion.get().isEnabled());
+            }
+        });
+        toolBar.add(motionButton);
 
         //////////////////////////////////////////////////////////////
         // FOLDER BUTTONS (Alchemy 2.0): shape files and textures

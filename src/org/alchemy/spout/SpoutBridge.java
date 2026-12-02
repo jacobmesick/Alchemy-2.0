@@ -60,4 +60,27 @@ public final class SpoutBridge {
 
     /** Release the sender and its DirectX device. */
     public static native void release(long handle);
+
+    // ------------------------------------------------------------ receiving
+
+    /** Create a receiver for a sender name ("" = the active sender); 0 if DirectX 11 could not start. */
+    public static native long rxCreate(String senderName);
+
+    /**
+     * Receive into ARGB pixels (width*height ints).
+     * @return 0 no sender, 1 new frame, 2 size changed (read rxWidth/rxHeight and call again), 3 no new frame
+     */
+    public static native int rxReceive(long handle, int[] argb, int width, int height);
+
+    public static native int rxWidth(long handle);
+
+    public static native int rxHeight(long handle);
+
+    /** Name of the sender this receiver is connected to */
+    public static native String rxSenderName(long handle);
+
+    /** Every Spout sender running on this computer */
+    public static native String[] senders(long handle);
+
+    public static native void rxRelease(long handle);
 }

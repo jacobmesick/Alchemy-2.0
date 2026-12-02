@@ -116,3 +116,14 @@ Information on how to write a module to extend Alchemy can be found in the [modu
 
 ### Javadocs
 The Alchemy API documentation can be found in the [javadocs folder](javadocs).
+
+## Performing live (Alchemy 2.0)
+
+- **MIDI learn** - right-click any brush slider, toggle or button > Learn MIDI, then move a knob or press a pad
+- **Presets** - toolbar > Presets: save / load brush settings, learn a MIDI pad per preset
+- **Auto** - redraws your last stroke every N kicks through the current brush, varied (right-click for options)
+- **Motion** - everything drawn slowly turns, zooms and drifts: a feedback tunnel (right-click for options)
+- **Spout input** - right-click Spout > Input: show another app's Spout output (Resolume, Blender...) behind the canvas
+- **Freeze** (Enter / MIDI) bakes live strokes; **Layers** keeps only the newest 35-350 strokes
+
+The Spout bridge (`lib/spoutbridge.dll`) is built from `native/spoutbridge` with MinGW and the Spout2 SDK.

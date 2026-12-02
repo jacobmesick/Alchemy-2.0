@@ -112,6 +112,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     private PenManager pm;
     /** Pen down or up */
     private boolean penDown = false;
+
+    /** Alchemy 2.0: is the pen (or a replayed stroke) down right now */
+    boolean isPenDownNow() {
+        return penDown;
+    }
     /** The type of pen - PEN_STYLUS / PEN_ERASER / PEN_CURSOR */
     private int penType = PEN_CURSOR;
     /** Pen Pressure if available */
@@ -272,6 +277,14 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             // Paint background.
             g2.setColor(new Color(bgColor.getRed(), bgColor.getGreen(), bgColor.getBlue()));
             g2.fillRect(0, 0, w, h);
+            // Alchemy 2.0: live video behind the strokes, scaled to cover the canvas
+            java.awt.image.BufferedImage live = liveBackground;
+            if (live != null) {
+                double sc = Math.max(w / (double) live.getWidth(), h / (double) live.getHeight());
+                int lw = (int) Math.ceil(live.getWidth() * sc), lh = (int) Math.ceil(live.getHeight() * sc);
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                g2.drawImage(live, (w - lw) / 2, (h - lh) / 2, lw, lh, null);
+            }
         }
 
 
@@ -347,6 +360,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     // CANVAS FUNCTIONALITY
     //////////////////////////////////////////////////////////////
     /** Redraw the canvas */
+    /** Alchemy 2.0: counts full redraws, so outputs (Spout) know shapes changed in place */
+    volatile int fullRedraws = 0;
+
     public void redraw() {
         redraw(false);
     }
@@ -356,6 +372,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      *                  or just add the new shape to the existing buffer image
      */
     public void redraw(boolean fullRedraw) {
+        if (fullRedraw) {
+            fullRedraws++;
+        }
         applyAffects();
         if (redraw) {
             if (fullRedraw) {
@@ -1407,7 +1426,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @return
      */
     Image renderCanvas(boolean vectorMode) {
-        return renderCanvas(vectorMode, false, 1, -1, -1);
+        // Alchemy 2.0: with live video behind the canvas, keep the strokes on a transparent layer
+        return renderCanvas(vectorMode, liveBackground != null, 1, -1, -1);
     }
 
     /** Create an image from the canvas
@@ -1418,7 +1438,25 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @return
      */
     Image renderCanvas(boolean vectorMode, boolean transparent) {
-        return renderCanvas(vectorMode, transparent, 1, -1, -1);
+        return renderCanvas(vectorMode, transparent || liveBackground != null, 1, -1, -1);
+    }
+
+    /** Alchemy 2.0: live video (Spout input) drawn behind the strokes, or null */
+    private volatile java.awt.image.BufferedImage liveBackground;
+
+    /** Show a new video frame behind the canvas (null to stop). Only repaints - the strokes are not re-rendered. */
+    public void setLiveBackground(java.awt.image.BufferedImage frame) {
+        boolean modeChange = (frame == null) != (liveBackground == null);
+        liveBackground = frame;
+        if (modeChange) {
+            redraw(true);
+        } else {
+            repaint();
+        }
+    }
+
+    public boolean hasLiveBackground() {
+        return liveBackground != null;
     }
 
     /** Create an image from the canvas
@@ -1635,9 +1673,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     }
 
     public void mousePressed(MouseEvent event) {
+        AlcAutoDraw.get().observe(event);
         penDown = true;
         // Hide the toolbar when clicking on the canvas
-        if (!Alchemy.preferences.paletteAttached && Alchemy.toolBar.isToolBarVisible() &&
+        if (!AlcAutoDraw.get().isReplaying() && !Alchemy.preferences.paletteAttached && Alchemy.toolBar.isToolBarVisible() &&
                 !Alchemy.preferences.simpleToolBar && event.getY() >= Alchemy.toolBar.getTotalHeight()) {
             Alchemy.toolBar.setToolBarVisible(false);
         }
@@ -1761,6 +1800,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     }
 
     public void mouseReleased(MouseEvent event) {
+        AlcAutoDraw.get().observe(event);
         penDown = false;
         if (events) {
             // Pass to the current create module
@@ -1782,6 +1822,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     }
 
     public void mouseDragged(MouseEvent event) {
+        AlcAutoDraw.get().observe(event);
         setPenLocation(event);
         if (events) {
             // Pass to the current create module

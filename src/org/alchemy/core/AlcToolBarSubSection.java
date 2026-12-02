@@ -45,9 +45,31 @@ public class AlcToolBarSubSection {
     private AlcSubButton titleButton;
     private final int titleButtonWidth;
 
+    /** Alchemy 2.0: every section, so presets can find a module's controls */
+    private static final java.util.List<AlcToolBarSubSection> ALL = new java.util.concurrent.CopyOnWriteArrayList<AlcToolBarSubSection>();
+
+    static AlcToolBarSubSection forModule(AlcModule m) {
+        for (AlcToolBarSubSection s : ALL) {
+            if (s.module == m) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    AlcModule getModule() {
+        return module;
+    }
+
+    /** The controls in this section */
+    Component[] getControls() {
+        return contentPanel.getComponents();
+    }
+
     public AlcToolBarSubSection(final AlcModule module) {
 
         this.module = module;
+        ALL.add(this);
         this.me = this;
 
         panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -118,6 +140,7 @@ public class AlcToolBarSubSection {
      */
     public void add(Component comp) {
         contentPanel.add(comp);
+        AlcMidiMap.get().register(module.getName(), comp);
         contentWidth = contentPanel.getLayout().preferredLayoutSize(contentPanel).width;
     }
 

@@ -1,0 +1,233 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.Component;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.prefs.Preferences;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPopupMenu;
+import javax.swing.JToggleButton;
+
+/**
+ * Brush presets for Alchemy 2.0 (toolbar > Presets): save the sliders and
+ * toggles of the current brush - and any affects that are on - under a name,
+ * recall them from the menu or from a MIDI pad.
+ */
+public final class AlcPresets {
+
+    static final String MIDI_PREFIX = "preset:";
+    private static final Preferences ROOT = Preferences.userRoot().node("org/alchemy/presets");
+
+    private AlcPresets() {
+    }
+
+    /** Modules whose controls are showing: the current brush, then the active affects. */
+    static List<AlcModule> activeModules() {
+        List<AlcModule> out = new ArrayList<AlcModule>();
+        AlcPlugins p = Alchemy.plugins;
+        if (p == null) {
+            return out;
+        }
+        if (p.creates != null && p.currentCreate < p.creates.length) {
+            out.add(p.creates[p.currentCreate]);
+        }
+        if (p.affects != null && p.currentAffects != null) {
+            for (int i = 0; i < p.affects.length; i++) {
+                if (p.currentAffects[i]) {
+                    out.add(p.affects[i]);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String safe(String s) {
+        String t = s.replace('/', '-').trim();
+        return t.length() > 70 ? t.substring(0, 70) : t;
+    }
+
+    static String[] names(AlcModule m) {
+        try {
+            String[] n = ROOT.node(safe(m.getName())).childrenNames();
+            Arrays.sort(n, String.CASE_INSENSITIVE_ORDER);
+            return n;
+        } catch (Exception ex) {
+            return new String[0];
+        }
+    }
+
+    static void save(AlcModule m, String name) {
+        AlcToolBarSubSection sec = AlcToolBarSubSection.forModule(m);
+        if (sec == null) {
+            return;
+        }
+        Preferences node = ROOT.node(safe(m.getName())).node(safe(name));
+        try {
+            node.clear();
+        } catch (Exception ex) {
+        }
+        for (Component c : sec.getControls()) {
+            String n = AlcMidiMap.name(c);
+            if (n == null) {
+                continue;
+            }
+            if (c instanceof AlcSubSlider) {
+                node.putInt("s:" + n, ((AlcSubSlider) c).getValue());
+            } else if (c instanceof JToggleButton) {
+                node.putBoolean("t:" + n, ((JToggleButton) c).isSelected());
+            }
+        }
+        try {
+            node.flush();
+        } catch (Exception ex) {
+        }
+    }
+
+    static void load(AlcModule m, String name) {
+        AlcToolBarSubSection sec = AlcToolBarSubSection.forModule(m);
+        if (sec == null) {
+            return;
+        }
+        Preferences node = ROOT.node(safe(m.getName())).node(safe(name));
+        for (Component c : sec.getControls()) {
+            String n = AlcMidiMap.name(c);
+            if (n == null) {
+                continue;
+            }
+            if (c instanceof AlcSubSlider) {
+                int v = node.getInt("s:" + n, Integer.MIN_VALUE);
+                if (v != Integer.MIN_VALUE) {
+                    ((AlcSubSlider) c).setValue(v);
+                }
+            } else if (c instanceof JToggleButton) {
+                JToggleButton b = (JToggleButton) c;
+                String k = "t:" + n;
+                if (node.get(k, null) != null && b.isSelected() != node.getBoolean(k, false)) {
+                    b.doClick(0);
+                }
+            }
+        }
+    }
+
+    static void delete(AlcModule m, String name) {
+        try {
+            ROOT.node(safe(m.getName())).node(safe(name)).removeNode();
+        } catch (Exception ex) {
+        }
+        AlcMidiMap.get().unbind(MIDI_PREFIX + safe(m.getName()) + "/" + safe(name));
+    }
+
+    /** MIDI pad: "Module/Preset" - switches to that brush if needed, then loads. */
+    static void loadFromKey(String key) {
+        int slash = key.indexOf('/');
+        if (slash < 0) {
+            return;
+        }
+        String module = key.substring(0, slash), name = key.substring(slash + 1);
+        AlcPlugins p = Alchemy.plugins;
+        if (p.creates != null) {
+            for (int i = 0; i < p.creates.length; i++) {
+                if (safe(p.creates[i].getName()).equals(module)) {
+                    if (p.currentCreate != i) {
+                        if (Alchemy.toolBar instanceof AlcToolBar) {
+                            ((AlcToolBar) Alchemy.toolBar).selectCreate(i);
+                        }
+                    }
+                    load(p.creates[i], name);
+                    return;
+                }
+            }
+        }
+        if (p.affects != null) {
+            for (int i = 0; i < p.affects.length; i++) {
+                if (safe(p.affects[i].getName()).equals(module)) {
+                    load(p.affects[i], name);
+                    return;
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------- menu
+
+    static void showMenu(final Component near) {
+        JPopupMenu menu = new JPopupMenu();
+        List<AlcModule> mods = activeModules();
+        if (mods.isEmpty()) {
+            menu.add(new JMenuItem("(no brush selected)"));
+        }
+        for (final AlcModule m : mods) {
+            JMenuItem header = new JMenuItem(m.getName());
+            header.setEnabled(false);
+            menu.add(header);
+            for (final String n : names(m)) {
+                JMenu sub = new JMenu("   " + n + midiNote(m, n));
+                JMenuItem load = new JMenuItem("Load");
+                load.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        load(m, n);
+                    }
+                });
+                sub.add(load);
+                JMenuItem update = new JMenuItem("Save current settings here");
+                update.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        save(m, n);
+                    }
+                });
+                sub.add(update);
+                JMenuItem pad = new JMenuItem("Learn MIDI pad...");
+                pad.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        AlcMidiMap.get().learn(MIDI_PREFIX + safe(m.getName()) + "/" + safe(n), near);
+                    }
+                });
+                sub.add(pad);
+                JMenuItem del = new JMenuItem("Delete");
+                del.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        delete(m, n);
+                    }
+                });
+                sub.add(del);
+                menu.add(sub);
+            }
+            JMenuItem saveNew = new JMenuItem("   Save " + m.getName() + " settings as...");
+            saveNew.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    String name = JOptionPane.showInputDialog(Alchemy.window,
+                            "Name for this " + m.getName() + " preset:", "Save preset", JOptionPane.PLAIN_MESSAGE);
+                    if (name != null && name.trim().length() > 0) {
+                        save(m, name.trim());
+                    }
+                }
+            });
+            menu.add(saveNew);
+            menu.addSeparator();
+        }
+        menu.show(near, 0, near.getHeight());
+    }
+
+    private static String midiNote(AlcModule m, String n) {
+        Integer id = AlcMidiMap.get().getBinding(MIDI_PREFIX + safe(m.getName()) + "/" + safe(n));
+        return id == null ? "" : "   (MIDI " + AlcMidi.describe(id) + ")";
+    }
+}
