@@ -13,6 +13,8 @@ New brushes for Alchemy 2.0. Build one with:
 | pulseDots | Create | Dotted strokes whose dots march, jump and swell with the music (uses the shared audio engine) |
 | kintsugi | Create | Cracks mended with gold: jagged tapered seams with branches and a shadow; Grow (jumps on kick/snare), Shine with the hats; baked by Freeze |
 | lightning | Create | Forking lightning strikes along your stroke (or down from the top on a click) on kick/snare/hat; Chaos, Forks, Fade, Flicker re-strikes, Hold, Electric colours + Halo; baked by Freeze |
+| voronoiShatter | Create | Draw a loop: it becomes Voronoi shards that burst outward on kicks and spring back (or Scatter); Cells, Focus, Gap, Spin, Outline; baked by Freeze |
+| voronoiWeave | Create | A living Voronoi cell mesh along your stroke that wobbles with the music and jolts on kicks; Web or filled cells, Nuclei; baked by Freeze |
 | frequencyComb | Create | A live spectrum analyser bent along your stroke (bass to treble); Teeth or filled Skyline, Mirror, Tilt; baked by Freeze |
 | livingPulse | Affect | Every stroke drawn while it is on (any brush) breathes with the music: Swell, Kick, Wobble, Flicker, Stagger; baked by Freeze |
 | transientStamp | Create | Stamps shapes from the `shapes` folder (PDF paths, whole SVG files) on kick / snare / hat; Walk steps along the last stroke with the pen up; Fade for live use |
@@ -31,4 +33,5 @@ shape. New strokes start live again.
 - `AlcMidi` - one shared MIDI input (notes and CCs, learn)
 - `AlcStamps.get()` - unit-size stamp outlines from the `shapes` folder
 - `AlcSvg.read(file)` - outlines from an SVG file
+- `AlcVoronoi.cells(...)` - fast Voronoi cells (a few hundred per frame), inset, to path
 - `textures` folder - background images listed in View > Textures
