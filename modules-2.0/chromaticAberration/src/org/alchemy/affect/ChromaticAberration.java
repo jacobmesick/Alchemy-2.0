@@ -191,7 +191,7 @@ public class ChromaticAberration extends AlcModule implements AlcConstants {
         while (ghosts.size() > MAX) {
             ghosts.remove(0);
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     private AlcShape ghost(AlcShape s) {
@@ -261,6 +261,6 @@ public class ChromaticAberration extends AlcModule implements AlcConstants {
             g.b.setLineWidth(g.source.getLineWidth());
         }
         AlcStrokeRecorder.removeShapes(gone);
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 }

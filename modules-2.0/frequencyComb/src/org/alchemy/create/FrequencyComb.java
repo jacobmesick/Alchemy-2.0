@@ -227,7 +227,7 @@ public class FrequencyComb extends AlcModule implements AlcConstants {
             }
             update(c, 0);
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     /** Resample the drawn stroke into evenly spaced tooth roots with smooth normals. */
@@ -294,10 +294,7 @@ public class FrequencyComb extends AlcModule implements AlcConstants {
             return;
         }
         // Drop combs removed by undo / clear
-        IdentityHashMap<AlcShape, Boolean> onCanvas = new IdentityHashMap<AlcShape, Boolean>();
-        for (AlcShape sh : canvas.shapes) {
-            onCanvas.put(sh, Boolean.TRUE);
-        }
+        IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
         Iterator<Comb> it = combs.iterator();
         while (it.hasNext()) {
             Comb c = it.next();
@@ -307,7 +304,7 @@ public class FrequencyComb extends AlcModule implements AlcConstants {
                 update(c, dt);
             }
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     private void update(Comb c, float dt) {

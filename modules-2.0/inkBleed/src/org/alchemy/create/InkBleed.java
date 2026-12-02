@@ -181,7 +181,7 @@ public class InkBleed extends AlcModule implements AlcConstants {
                 }
             }
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     private Blot build(List<Point2D.Float> pts) {
@@ -395,6 +395,6 @@ public class InkBleed extends AlcModule implements AlcConstants {
             }
         }
         kickPush = 0;
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 }

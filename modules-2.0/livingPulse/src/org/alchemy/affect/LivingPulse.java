@@ -178,16 +178,7 @@ public class LivingPulse extends AlcModule implements AlcConstants {
 
     /** Remember every shape on the canvas as not-new. */
     private void refreshKnown() {
-        IdentityHashMap<AlcShape, Boolean> k = new IdentityHashMap<AlcShape, Boolean>();
-        for (AlcShape s : canvas.shapes) {
-            k.put(s, Boolean.TRUE);
-        }
-        for (AlcShape s : canvas.createShapes) {
-            k.put(s, Boolean.TRUE);
-        }
-        for (AlcShape s : canvas.affectShapes) {
-            k.put(s, Boolean.TRUE);
-        }
+        IdentityHashMap<AlcShape, Boolean> k = AlcStrokeRecorder.onCanvas();
         before = k;
     }
     private boolean penDown = false;
@@ -260,16 +251,7 @@ public class LivingPulse extends AlcModule implements AlcConstants {
         if (pulses.isEmpty()) {
             return;
         }
-        IdentityHashMap<AlcShape, Boolean> onCanvas = new IdentityHashMap<AlcShape, Boolean>();
-        for (AlcShape sh : canvas.shapes) {
-            onCanvas.put(sh, Boolean.TRUE);
-        }
-        for (AlcShape sh : canvas.createShapes) {
-            onCanvas.put(sh, Boolean.TRUE);
-        }
-        for (AlcShape sh : canvas.affectShapes) {
-            onCanvas.put(sh, Boolean.TRUE);
-        }
+        IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
         Iterator<Pulse> it = pulses.iterator();
         while (it.hasNext()) {
             Pulse p = it.next();
@@ -300,6 +282,6 @@ public class LivingPulse extends AlcModule implements AlcConstants {
                 p.shape.setAlpha(Math.max(1, Math.round(p.alpha * f)));
             }
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 }

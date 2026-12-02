@@ -884,7 +884,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         // A bug on mac with older versions of java can scramble the clipboard
         // fixed in Java 1.5 Release 3 (4238470)
         Alchemy.canvas.setGuide(false);
-        AlcUtil.setClipboard(new AlcImageTransferable(Alchemy.canvas.renderCanvas(true)), Alchemy.window);
+        AlcUtil.setClipboard(new AlcImageTransferable(Alchemy.canvas.renderSnapshot(false)), Alchemy.window);
         Alchemy.canvas.setGuide(true);
     }
 

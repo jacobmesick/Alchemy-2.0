@@ -309,10 +309,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
             return;
         }
         // Shapes that still exist on the canvas (undo or clear may have removed some)
-        IdentityHashMap<AlcShape, Boolean> onCanvas = new IdentityHashMap<AlcShape, Boolean>();
-        for (AlcShape s : canvas.shapes) {
-            onCanvas.put(s, Boolean.TRUE);
-        }
+        IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
         List<AlcShape> remove = new ArrayList<AlcShape>();
         Iterator<Stroke> it = trail.iterator();
         while (it.hasNext()) {
@@ -354,7 +351,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
                 }
             }
         }
-        canvas.redraw(true);   // rebuild Alchemy's cached image with the new colours
+        canvas.requestRedraw();   // rebuild Alchemy's cached image with the new colours
     }
 
     private Color blend(float t) {

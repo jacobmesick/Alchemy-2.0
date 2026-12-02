@@ -189,7 +189,7 @@ public final class AlcMotion {
         if (!gone.isEmpty()) {
             AlcStrokeRecorder.removeShapes(gone);
         }
-        c.redraw(true);
+        c.requestRedraw();
     }
 
     private Point2D.Float centre(AlcCanvas c) {

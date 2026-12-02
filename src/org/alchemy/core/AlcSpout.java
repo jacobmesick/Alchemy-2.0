@@ -54,6 +54,9 @@ public final class AlcSpout {
     private AlcShape committedLast;
     private long committedSig;
     private int committedRedraws = -1;
+    private int lastRedraws = -1, lastW, lastH;
+    private Object lastLive;
+    private long lastSent;
 
     private AlcSpout() {
         fps = prefs.getInt("fps", 30);
@@ -106,6 +109,7 @@ public final class AlcSpout {
         });
         timer.setCoalesce(true);
         timer.start();
+        layerModeChanged();
         status = "Sending \"" + SENDER_NAME + "\"";
         return true;
     }
@@ -114,6 +118,7 @@ public final class AlcSpout {
         if (timer != null) {
             timer.stop();
             timer = null;
+            layerModeChanged();
         }
         if (sender != 0) {
             SpoutBridge.release(sender);
@@ -134,6 +139,17 @@ public final class AlcSpout {
         }
     }
 
+    /** Alchemy 2.0: transparent output reuses the canvas's own stroke layer (no second render). */
+    boolean wantsCanvasLayer() {
+        return transparent && timer != null;
+    }
+
+    private void layerModeChanged() {
+        if (Alchemy.canvas != null) {
+            Alchemy.canvas.redraw(true);
+        }
+    }
+
     public boolean isTransparent() {
         return transparent;
     }
@@ -143,6 +159,7 @@ public final class AlcSpout {
         prefs.putBoolean("transparent", on);
         committed = null;
         committedCount = -1;
+        layerModeChanged();
     }
 
     public boolean isHd() {
@@ -172,6 +189,19 @@ public final class AlcSpout {
         if (sender == 0 || cw <= 0 || ch <= 0) {
             return;
         }
+        // Nothing changed since the last frame? Don't redraw / resend it (keep-alive every second)
+        Object live = canvas.hasLiveBackground() ? canvas.getLiveFrameKey() : null;
+        boolean idle = canvas.createShapes.isEmpty() && canvas.affectShapes.isEmpty()
+                && canvas.fullRedraws == lastRedraws && live == lastLive && cw == lastW && ch == lastH;
+        long nowMs = System.currentTimeMillis();
+        if (idle && nowMs - lastSent < 1000) {
+            return;
+        }
+        lastRedraws = canvas.fullRedraws;
+        lastLive = live;
+        lastW = cw;
+        lastH = ch;
+        lastSent = nowMs;
         int ow = hd ? 1920 : cw;
         int oh = hd ? 1080 : ch;
         int type = premultiply ? BufferedImage.TYPE_INT_ARGB_PRE : BufferedImage.TYPE_INT_ARGB;
@@ -193,7 +223,14 @@ public final class AlcSpout {
         }
         g.setClip(0, 0, cw, ch);
 
-        if (transparent) {
+        java.awt.Image layer = canvas.layerMode() ? canvas.getCanvasImage() : null;
+        if (transparent && layer != null && !canvas.isDrawUnderActive()) {
+            // the canvas already keeps the strokes on a transparent layer: just use it
+            g.drawImage(layer, 0, 0, null);
+            quality(g, canvas);
+            drawShapes(g, canvas.createShapes);
+            drawShapes(g, canvas.affectShapes);
+        } else if (transparent) {
             updateCommitted(canvas, cw, ch);
             g.drawImage(committed, 0, 0, null);
             quality(g, canvas);

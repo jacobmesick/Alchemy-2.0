@@ -36,6 +36,13 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     //////////////////////////////////////////////////////////////
     /** The main path stored as a GeneralPath */
     GeneralPath path;
+    /** Alchemy 2.0: bumped by every setter, so the canvas knows which strokes changed */
+    transient int changes = 0;
+
+    /** Alchemy 2.0: call after changing the path in place (without setPath) */
+    public void touch() {
+        changes++;
+    }
     /** Color of this shape */
     Color color;
     /** Alpha of this shape */
@@ -462,6 +469,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param path
      */
     public void setPath(GeneralPath path) {
+        changes++;
         this.path = path;
     }
 
@@ -544,6 +552,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param color The color
      */
     public void setColor(Color color) {
+        changes++;
         this.color = new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha);
     }
 
@@ -572,6 +581,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param alpha Alpha value
      */
     public void setAlpha(int alpha) {
+        changes++;
         this.alpha = alpha;
         setColor(this.color);
     }
@@ -581,6 +591,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param color
      */
     public void setAlphaColor(Color color) {
+        changes++;
         this.color = color;
     }
 
@@ -597,6 +608,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param style  The style of this shape either {@link AlcConstants#STYLE_STROKE} or {@link AlcConstants#STYLE_FILL}
      */
     public void setStyle(int style) {
+        changes++;
         this.style = style;
     }
 
@@ -613,6 +625,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param gradientPaint The gradient
      */
     public void setGradientPaint(GradientPaint gradientPaint) {
+        changes++;
         this.gradientPaint = gradientPaint;
     }
 
@@ -629,6 +642,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param lineWidth The line width
      */
     public void setLineWidth(float lineWidth) {
+        changes++;
         this.lineWidth = lineWidth;
     }
 
@@ -701,6 +715,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param spine  An arraylist containing the new spine
      */
     public void setSpine(ArrayList<Point2D.Float> spine) {
+        changes++;
         this.spine = spine;
     }
 
@@ -717,6 +732,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param spineWidth  An arraylist containing the new spine width
      */
     public void setSpineWidth(ArrayList<Float> spineWidth) {
+        changes++;
         this.spineWidth = spineWidth;
     }
 

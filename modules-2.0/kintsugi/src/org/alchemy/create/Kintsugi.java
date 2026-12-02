@@ -270,7 +270,7 @@ public class Kintsugi extends AlcModule implements AlcConstants {
                 }
             }
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     // ------------------------------------------------------------- Shapes
@@ -494,10 +494,7 @@ public class Kintsugi extends AlcModule implements AlcConstants {
         float jump = Math.min(burst, 2f);
         burst = 0;
 
-        IdentityHashMap<AlcShape, Boolean> onCanvas = new IdentityHashMap<AlcShape, Boolean>();
-        for (AlcShape sh : canvas.shapes) {
-            onCanvas.put(sh, Boolean.TRUE);
-        }
+        IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
         float high = audio.getHigh();
         Iterator<Crack> it = cracks.iterator();
         while (it.hasNext()) {
@@ -528,7 +525,7 @@ public class Kintsugi extends AlcModule implements AlcConstants {
                 it.remove();  // fully grown and no shine: nothing more to animate
             }
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     private static Color brighten(Color c, float amount) {

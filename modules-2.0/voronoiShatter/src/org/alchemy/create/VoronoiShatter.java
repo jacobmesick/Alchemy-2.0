@@ -263,7 +263,7 @@ public class VoronoiShatter extends AlcModule implements AlcConstants {
                 panes.remove(0);
             }
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     // ------------------------------------------------------------- Shards
@@ -411,10 +411,7 @@ public class VoronoiShatter extends AlcModule implements AlcConstants {
             return;
         }
 
-        IdentityHashMap<AlcShape, Boolean> onCanvas = new IdentityHashMap<AlcShape, Boolean>();
-        for (AlcShape sh : canvas.shapes) {
-            onCanvas.put(sh, Boolean.TRUE);
-        }
+        IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
         // spring: stiffness from Return, critically-ish damped
         float stiff = 20 + back * 2.2f;
         float damp = 2 * (float) Math.sqrt(stiff) * 0.75f;
@@ -449,6 +446,6 @@ public class VoronoiShatter extends AlcModule implements AlcConstants {
                 s.shape.setPath(g);
             }
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 }

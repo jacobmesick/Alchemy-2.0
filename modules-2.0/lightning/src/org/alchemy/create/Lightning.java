@@ -303,7 +303,7 @@ public class Lightning extends AlcModule implements AlcConstants {
             removeShapes(gone);
         }
         strike(a, 1f);
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     private List<Point2D.Float> resample(List<Point2D.Float> pts, float step) {
@@ -485,10 +485,7 @@ public class Lightning extends AlcModule implements AlcConstants {
             return;
         }
 
-        IdentityHashMap<AlcShape, Boolean> onCanvas = new IdentityHashMap<AlcShape, Boolean>();
-        for (AlcShape sh : canvas.shapes) {
-            onCanvas.put(sh, Boolean.TRUE);
-        }
+        IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
         boolean changed = false;
         Iterator<Arc> it = arcs.iterator();
         while (it.hasNext()) {
@@ -533,7 +530,7 @@ public class Lightning extends AlcModule implements AlcConstants {
             changed = true;
         }
         if (changed) {
-            canvas.redraw(true);
+            canvas.requestRedraw();
         }
     }
 

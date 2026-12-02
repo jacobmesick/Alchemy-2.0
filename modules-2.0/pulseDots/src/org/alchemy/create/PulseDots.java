@@ -309,7 +309,7 @@ public class PulseDots extends AlcModule implements AlcConstants {
             canvas.shapes.add(d);
         }
         updateStroke(s, 0, 0);
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     private Stroke buildStroke() {
@@ -375,10 +375,7 @@ public class PulseDots extends AlcModule implements AlcConstants {
         float grow = 1f + (swell / 100f) * 1.5f * audio.getBass();
 
         // Drop strokes that undo/clear removed from the canvas
-        IdentityHashMap<AlcShape, Boolean> onCanvas = new IdentityHashMap<AlcShape, Boolean>();
-        for (AlcShape sh : canvas.shapes) {
-            onCanvas.put(sh, Boolean.TRUE);
-        }
+        IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
         List<AlcShape> remove = new ArrayList<AlcShape>();
         Iterator<Stroke> it = strokes.iterator();
         while (it.hasNext()) {
@@ -411,7 +408,7 @@ public class PulseDots extends AlcModule implements AlcConstants {
                 }
             }
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     /** Position, size and colour every dot of a stroke. */

@@ -268,7 +268,7 @@ public class TransientStamp extends AlcModule implements AlcConstants {
         path.add(pen);
         walkPos = 0;
         stamp(pen, penAngle, AlcAudio.KICK, 0.8f);
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     @Override
@@ -315,7 +315,7 @@ public class TransientStamp extends AlcModule implements AlcConstants {
             timer.stop();
         }
         if (changed) {
-            canvas.redraw(true);
+            canvas.requestRedraw();
         }
     }
 
@@ -392,10 +392,7 @@ public class TransientStamp extends AlcModule implements AlcConstants {
 
     private boolean fadeLive(float dt) {
         float life = fade / 10f;
-        IdentityHashMap<AlcShape, Boolean> onCanvas = new IdentityHashMap<AlcShape, Boolean>();
-        for (AlcShape sh : canvas.shapes) {
-            onCanvas.put(sh, Boolean.TRUE);
-        }
+        IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
         IdentityHashMap<AlcShape, Boolean> gone = new IdentityHashMap<AlcShape, Boolean>();
         Iterator<Live> it = live.iterator();
         while (it.hasNext()) {

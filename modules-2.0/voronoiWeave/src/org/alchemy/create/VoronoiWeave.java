@@ -245,7 +245,7 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
                 weaves.remove(0);
             }
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     private Weave build() {
@@ -420,10 +420,7 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
         if (weaves.isEmpty()) {
             return;
         }
-        IdentityHashMap<AlcShape, Boolean> onCanvas = new IdentityHashMap<AlcShape, Boolean>();
-        for (AlcShape sh : canvas.shapes) {
-            onCanvas.put(sh, Boolean.TRUE);
-        }
+        IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
         Iterator<Weave> it = weaves.iterator();
         while (it.hasNext()) {
             Weave w = it.next();
@@ -460,7 +457,7 @@ public class VoronoiWeave extends AlcModule implements AlcConstants {
             }
             update(w);
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     private void update(Weave w) {

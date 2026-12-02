@@ -214,7 +214,7 @@ public class HarmonicSmoke extends AlcModule implements AlcConstants {
             AlcStrokeRecorder.removeShapes(gone);
         }
         emit(v, 6);
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     /** Colour of a hue bucket: buckets spread around the base colour (Harmonic) or all the same. */
@@ -327,6 +327,6 @@ public class HarmonicSmoke extends AlcModule implements AlcConstants {
                 }
             }
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 }

@@ -28,6 +28,7 @@ import javax.swing.event.ChangeListener;
 final class AlcLayersPanel extends JDialog {
 
     private final JLabel count = new JLabel();
+    private final JLabel perf = new JLabel();
 
     AlcLayersPanel(java.awt.Frame owner) {
         super(owner, "Layers - stroke limit", false);
@@ -71,6 +72,30 @@ final class AlcLayersPanel extends JDialog {
         text.add(row);
         text.add(Box.createVerticalStrut(6));
         text.add(count);
+
+        // Performance
+        text.add(Box.createVerticalStrut(12));
+        JLabel perfTitle = new JLabel("Performance");
+        perfTitle.setFont(perfTitle.getFont().deriveFont(java.awt.Font.BOLD));
+        text.add(perfTitle);
+        text.add(perf);
+        final JLabel fpsValue = new JLabel(Alchemy.canvas.getMaxFps() + " fps");
+        final JSlider fps = new JSlider(20, 60, Alchemy.canvas.getMaxFps());
+        fps.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                fpsValue.setText(fps.getValue() + " fps");
+                if (!fps.getValueIsAdjusting()) {
+                    Alchemy.canvas.setMaxFps(fps.getValue());
+                }
+            }
+        });
+        JPanel fpsRow = new JPanel(new BorderLayout(8, 0));
+        fpsRow.add(new JLabel("Live frame rate cap"), BorderLayout.WEST);
+        fpsRow.add(fps, BorderLayout.CENTER);
+        fpsRow.add(fpsValue, BorderLayout.EAST);
+        text.add(fpsRow);
+        text.add(new JLabel("<html><small>Lower the cap (e.g. 30) to leave more of the computer for Resolume.</small></html>"));
         for (java.awt.Component c : text.getComponents()) {
             if (c instanceof javax.swing.JComponent) {
                 ((javax.swing.JComponent) c).setAlignmentX(LEFT_ALIGNMENT);
@@ -107,6 +132,11 @@ final class AlcLayersPanel extends JDialog {
 
     private void refresh() {
         count.setText("On the canvas now: " + AlcLayerLimit.get().getStrokeCount() + " strokes");
+        float r = AlcPerf.getRendersPerSecond(), ms = AlcPerf.getMsPerRender();
+        int shapes = Alchemy.canvas.shapes.size(), cachedN = Math.min(shapes, Alchemy.canvas.getCachedCount());
+        String load = ms * r < 250 ? "light" : ms * r < 500 ? "moderate" : "heavy";
+        perf.setText(String.format("Live drawing: %.0f frames/s, %.1f ms each (%s load) - %d shapes, %d cached",
+                r, ms, load, shapes, cachedN));
     }
 
     void open() {

@@ -253,6 +253,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      */
     @Override
     public void paintComponent(Graphics g) {
+        if (!outputPass) {
+            AlcPerf.paint();
+        }
         super.paintComponent(g);
         Graphics2D g2 = (Graphics2D) g;
         java.awt.Rectangle visibleRect = this.getVisibleRect();
@@ -279,6 +282,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             g2.fillRect(0, 0, w, h);
             // Alchemy 2.0: live video behind the strokes, scaled to cover the canvas
             java.awt.image.BufferedImage live = liveBackground;
+            if (live == null && layerMode() && imageDisplay && image != null) {
+                // layer mode: the texture is not inside the stroke layer, paint it here
+                Point p = getImageLocation();
+                g2.drawImage(getImage(), (int) p.getX(), (int) p.getY(), null);
+            }
             if (live != null) {
                 double sc = Math.max(w / (double) live.getWidth(), h / (double) live.getHeight());
                 int lw = (int) Math.ceil(live.getWidth() * sc), lh = (int) Math.ceil(live.getHeight() * sc);
@@ -374,16 +382,22 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     public void redraw(boolean fullRedraw) {
         if (fullRedraw) {
             fullRedraws++;
+            if (!useBase) {
+                // someone outside the frame clock may have changed shapes in place: start the cache again
+                baseCount = 0;
+            }
         }
         applyAffects();
         if (redraw) {
             if (fullRedraw) {
+                long t0 = System.nanoTime();
                 // If the window is transparent
                 if (Alchemy.window.isTransparent()) {
                     canvasImage = renderCanvas(true, true);
                 } else {
                     canvasImage = renderCanvas(true);
                 }
+                AlcPerf.render(System.nanoTime() - t0);
             }
             this.repaint();
             // Something has happened on the canvas and the user is still active
@@ -1427,7 +1441,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      */
     Image renderCanvas(boolean vectorMode) {
         // Alchemy 2.0: with live video behind the canvas, keep the strokes on a transparent layer
-        return renderCanvas(vectorMode, liveBackground != null, 1, -1, -1);
+        return renderCanvas(vectorMode, layerMode(), 1, -1, -1);
     }
 
     /** Create an image from the canvas
@@ -1438,7 +1452,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @return
      */
     Image renderCanvas(boolean vectorMode, boolean transparent) {
-        return renderCanvas(vectorMode, transparent || liveBackground != null, 1, -1, -1);
+        return renderCanvas(vectorMode, transparent || layerMode(), 1, -1, -1);
     }
 
     /** Alchemy 2.0: live video (Spout input) drawn behind the strokes, or null */
@@ -1448,6 +1462,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     public void setLiveBackground(java.awt.image.BufferedImage frame) {
         boolean modeChange = (frame == null) != (liveBackground == null);
         liveBackground = frame;
+        liveFrameKey = new Object();
         if (modeChange) {
             redraw(true);
         } else {
@@ -1457,6 +1472,220 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     public boolean hasLiveBackground() {
         return liveBackground != null;
+    }
+
+    /**
+     * Alchemy 2.0: keep the strokes on their own transparent layer (background,
+     * texture and live video are painted underneath at screen time). Used with
+     * Spout input and transparent Spout output, so neither needs its own render.
+     */
+    boolean layerMode() {
+        return liveBackground != null || AlcSpout.get().wantsCanvasLayer();
+    }
+
+    /** Identity of the current live video frame (changes with every new frame) */
+    Object getLiveFrameKey() {
+        return liveFrameKey;
+    }
+    private volatile Object liveFrameKey;
+
+    boolean isDrawUnderActive() {
+        return drawUnder;
+    }
+
+    /** The cached image of all committed strokes */
+    Image getCanvasImage() {
+        return canvasImage;
+    }
+
+    // ---------------------------------------------- Alchemy 2.0 frame clock
+    private volatile boolean frameDirty = false;
+    private javax.swing.Timer frameClock;
+    private long nextFrameAt = 0;
+    private int maxFps = java.util.prefs.Preferences.userRoot().node("org/alchemy/perf").getInt("maxFps", 60);
+
+    /**
+     * Ask for a full re-render at the next frame. Live brushes call this every
+     * animation step; however many ask, the canvas renders at most once per
+     * frame (and backs off if rendering gets slow, so the UI stays smooth).
+     */
+    public void requestRedraw() {
+        frameDirty = true;
+        if (frameClock == null) {
+            frameClock = new javax.swing.Timer(4, new java.awt.event.ActionListener() {
+
+                public void actionPerformed(java.awt.event.ActionEvent e) {
+                    frameTick();
+                }
+            });
+            frameClock.setCoalesce(true);
+            frameClock.start();
+        }
+    }
+
+    private void frameTick() {
+        if (!frameDirty) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now < nextFrameAt) {
+            return;
+        }
+        frameDirty = false;
+        long t0 = System.nanoTime();
+        useBase = true;
+        try {
+            redraw(true);
+        } finally {
+            useBase = false;
+        }
+        long ms = (System.nanoTime() - t0) / 1000000L;
+        // never spend more than about half the Swing thread on rendering
+        nextFrameAt = now + Math.max(1000 / maxFps, ms * 2);
+    }
+
+    public void setMaxFps(int fps) {
+        maxFps = Math.max(10, Math.min(120, fps));
+        java.util.prefs.Preferences.userRoot().node("org/alchemy/perf").putInt("maxFps", maxFps);
+    }
+
+    public int getMaxFps() {
+        return maxFps;
+    }
+
+    private boolean reuseBuffers = true;
+
+    // ---------------------------------------------- Alchemy 2.0 cached base layer
+    /** true only while the frame clock renders: lets the render reuse the base layer */
+    private boolean useBase = false;
+    /** strokes 0..baseCount-1, already drawn into baseImage (they have stopped changing) */
+    private java.awt.image.BufferedImage baseImage;
+    private boolean baseImageTransparent;
+    private int baseCount = 0;
+    private AlcShape[] baseShapes = new AlcShape[0];
+    private int[] baseChanges = new int[0];
+    /** per shape: {changes seen, frames without a change} */
+    private final java.util.IdentityHashMap<AlcShape, int[]> stability = new java.util.IdentityHashMap<AlcShape, int[]>();
+    private static final int STABLE_FRAMES = 12;
+
+    /** Number of strokes currently served from the cache (for the performance readout) */
+    int getCachedCount() {
+        return baseCount;
+    }
+
+    /** Render a frame: blit the cached strokes, draw only the ones above them that are still changing. */
+    private void renderWithBase(Graphics2D g2, java.awt.image.BufferedImage buff, boolean transparent) {
+        int w = buff.getWidth(), h = buff.getHeight();
+        int n = shapes.size();
+        if (baseImage == null || baseImage.getWidth() != w || baseImage.getHeight() != h || baseImageTransparent != transparent) {
+            baseCount = 0;
+            baseImage = gc.createCompatibleImage(w, h, transparent ? Transparency.TRANSLUCENT : Transparency.OPAQUE);
+            baseImageTransparent = transparent;
+        }
+        // 1. how much of the cache is still right
+        int m = 0;
+        while (m < baseCount && m < n && shapes.get(m) == baseShapes[m] && shapes.get(m).changes == baseChanges[m]) {
+            m++;
+        }
+        // 2. which strokes above that have stopped changing
+        if (stability.size() > n * 2 + 200) {
+            java.util.IdentityHashMap<AlcShape, Boolean> keep = new java.util.IdentityHashMap<AlcShape, Boolean>();
+            for (AlcShape sh : shapes) {
+                keep.put(sh, Boolean.TRUE);
+            }
+            stability.keySet().retainAll(keep.keySet());
+        }
+        for (int i = m; i < n; i++) {
+            AlcShape sh = shapes.get(i);
+            int[] st = stability.get(sh);
+            if (st == null) {
+                stability.put(sh, new int[]{sh.changes, 0});
+            } else if (st[0] != sh.changes) {
+                st[0] = sh.changes;
+                st[1] = 0;
+            } else if (st[1] < STABLE_FRAMES) {
+                st[1]++;
+            }
+        }
+        int t = m;
+        while (t < n && stability.get(shapes.get(t))[1] >= STABLE_FRAMES) {
+            t++;
+        }
+        // 3. bring the cache up to date
+        vectorCanvas.transparent = transparent;
+        try {
+            if (m < baseCount || baseCount == 0) {
+                Graphics2D bg = baseImage.createGraphics();
+                if (transparent) {
+                    bg.setComposite(java.awt.AlphaComposite.Clear);
+                    bg.fillRect(0, 0, w, h);
+                    bg.setComposite(java.awt.AlphaComposite.SrcOver);
+                }
+                vectorCanvas.paintBackground(bg);
+                vectorCanvas.paintShapes(bg, shapes, 0, t, null);
+                bg.dispose();
+                baseCount = t;
+            } else if (t > baseCount) {
+                Graphics2D bg = baseImage.createGraphics();
+                quality(bg);
+                vectorCanvas.paintShapes(bg, shapes, baseCount, t, null);
+                bg.dispose();
+                baseCount = t;
+            }
+            if (baseShapes.length < baseCount) {
+                baseShapes = new AlcShape[baseCount + 256];
+                baseChanges = new int[baseCount + 256];
+            }
+            for (int i = 0; i < baseCount; i++) {
+                baseShapes[i] = shapes.get(i);
+                baseChanges[i] = shapes.get(i).changes;
+            }
+            // 4. the frame: cached strokes + the live ones on top. The stroke being drawn
+            //    (create / affect lists) and guides are painted on top at screen time / by Spout,
+            //    so they are not baked in here (that used to draw them twice).
+            g2.drawImage(baseImage, 0, 0, null);
+            quality(g2);
+            vectorCanvas.paintShapes(g2, shapes, baseCount, n, null);
+        } finally {
+            vectorCanvas.transparent = false;
+        }
+    }
+
+    private void quality(Graphics2D g) {
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                smoothing ? RenderingHints.VALUE_ANTIALIAS_ON : RenderingHints.VALUE_ANTIALIAS_OFF);
+    }
+
+    /** A freshly allocated render (for saving / copying, never reused) */
+    Image renderSnapshot(boolean transparent) {
+        reuseBuffers = false;
+        try {
+            return renderCanvas(true, transparent, 1, -1, -1);
+        } finally {
+            reuseBuffers = true;
+        }
+    }
+    // reusable render buffers (two, so the shown image is never drawn into)
+    private java.awt.image.BufferedImage[] reuseOpaque = new java.awt.image.BufferedImage[2];
+    private java.awt.image.BufferedImage[] reuseTranslucent = new java.awt.image.BufferedImage[2];
+
+    private java.awt.image.BufferedImage reusable(int width, int height, boolean transparent) {
+        java.awt.image.BufferedImage[] pool = transparent ? reuseTranslucent : reuseOpaque;
+        for (int i = 0; i < 2; i++) {
+            java.awt.image.BufferedImage b = pool[i];
+            if (b != null && b != canvasImage && b.getWidth() == width && b.getHeight() == height) {
+                if (transparent) {
+                    Graphics2D g = b.createGraphics();
+                    g.setComposite(java.awt.AlphaComposite.Clear);
+                    g.fillRect(0, 0, width, height);
+                    g.dispose();
+                }
+                return b;
+            }
+        }
+        int slot = pool[0] == canvasImage ? 1 : 0;
+        pool[slot] = gc.createCompatibleImage(width, height, transparent ? Transparency.TRANSLUCENT : Transparency.OPAQUE);
+        return pool[slot];
     }
 
     /** Create an image from the canvas
@@ -1488,7 +1717,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
         gc = ge.getDefaultScreenDevice().getDefaultConfiguration();
         BufferedImage buffImage;
-        if (transparent) {
+        if (scale == 1 && reuseBuffers) {
+            // Alchemy 2.0: reuse buffers for the on-screen canvas instead of allocating every frame
+            buffImage = reusable(width, height, transparent);
+        } else if (transparent) {
             buffImage = gc.createCompatibleImage(width, height, Transparency.TRANSLUCENT);
         } else {
             buffImage = gc.createCompatibleImage(width, height, Transparency.OPAQUE);
@@ -1502,7 +1734,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             g2.scale(scale, scale);
         }
 
-        if (transparent) {
+        if (useBase && scale == 1 && reuseBuffers && vectorMode && !drawUnder) {
+            renderWithBase(g2, buffImage, transparent);
+        } else if (transparent) {
             vectorCanvas.transparent = true;
             vectorCanvas.paintComponent(g2);
             vectorCanvas.transparent = false;
@@ -1560,7 +1794,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     boolean saveBitmap(File file, String format, boolean transparent) {
         try {
             setGuide(false);
-            Image bitmapImage = renderCanvas(true, transparent);
+            Image bitmapImage = renderSnapshot(transparent);
             setGuide(true);
             ImageIO.write((BufferedImage) bitmapImage, format, file);
             return true;
@@ -1945,8 +2179,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
             }
 
-            // Draw Image
-            if (Alchemy.canvas.isImageDisplayEnabled() && Alchemy.canvas.isImageSet()) {
+            // Draw Image (not into the transparent stroke layer: the canvas paints it underneath)
+            if (!transparent && Alchemy.canvas.isImageDisplayEnabled() && Alchemy.canvas.isImageSet()) {
                 Point p = Alchemy.canvas.getImageLocation();
                 g2.drawImage(Alchemy.canvas.getImage(), p.x, p.y, null);
             }
@@ -1954,9 +2188,18 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
             // Draw the shapes, create, and affect lists
             for (int j = 0; j < Alchemy.canvas.fullShapeList.length; j++) {
-                for (int i = 0; i < Alchemy.canvas.fullShapeList[j].size(); i++) {
-                    AlcShape currentShape = (AlcShape) Alchemy.canvas.fullShapeList[j].get(i);
+                paintShapes(g2, Alchemy.canvas.fullShapeList[j], 0, Alchemy.canvas.fullShapeList[j].size(), cb);
+            }
+            paintGuides(g2);
+            g2.dispose();
+        }
+
+        /** Alchemy 2.0: draw shapes from..to-1 of a list (the original per-shape drawing code) */
+        void paintShapes(Graphics2D g2, java.util.List list, int from, int to, PdfContentByte cb) {
+                for (int i = from; i < to; i++) {
+                    AlcShape currentShape = (AlcShape) list.get(i);
                     Paint paint = currentShape.getPaint();
+
                     
                     // LINE
                     if (currentShape.style == STYLE_STROKE) {
@@ -1985,7 +2228,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
                     }
                 }
-            }
+        }
+
+        /** Alchemy 2.0: guides, as drawn at the end of a full paint */
+        void paintGuides(Graphics2D g2) {
             if (Alchemy.canvas.isGuideEnabled()) {
                 for (int i = 0; i < Alchemy.canvas.guideShapes.size(); i++) {
                     AlcShape currentShape = Alchemy.canvas.guideShapes.get(i);
@@ -2003,8 +2249,46 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 }
             }
 
-            g2.dispose();
         }
+
+        /** Alchemy 2.0: background parts (colour, PDF page, image) and quality hints */
+        PdfContentByte paintBackground(Graphics2D g2) {
+            width = Alchemy.canvas.getWidth();
+            height = Alchemy.canvas.getHeight();
+            PdfContentByte cb = null;
+            if (g2 instanceof PdfGraphics2D) {
+                cb = ((PdfGraphics2D) g2).getContent();
+            }
+            if (Alchemy.canvas.smoothing) {
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            } else {
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+            }
+            if (!transparent) {
+                Color bgColor = Alchemy.canvas.getBackgroundColor();
+                g2.setColor(new Color(bgColor.getRed(), bgColor.getGreen(), bgColor.getBlue()));
+                g2.fillRect(0, 0, width, height);
+            }
+            if (Alchemy.session.pdfReadPage != null) {
+                AffineTransform at = g2.getTransform();
+                int pageWidth = (int) Alchemy.session.pdfReadPage.getWidth();
+                int pageHeight = (int) Alchemy.session.pdfReadPage.getHeight();
+                PDFRenderer renderer = new PDFRenderer(Alchemy.session.pdfReadPage, g2, new Rectangle(0, 0, pageWidth, pageHeight), null, Alchemy.canvas.getBackgroundColor());
+                try {
+                    Alchemy.session.pdfReadPage.waitForFinish();
+                    renderer.run();
+                } catch (InterruptedException ex) {
+                    ex.printStackTrace();
+                }
+                g2.setTransform(at);
+            }
+            if (!transparent && Alchemy.canvas.isImageDisplayEnabled() && Alchemy.canvas.isImageSet()) {
+                Point p = Alchemy.canvas.getImageLocation();
+                g2.drawImage(Alchemy.canvas.getImage(), p.x, p.y, null);
+            }
+            return cb;
+        }
+
 
         /** Draw a transparent gradient to the PDF */
         private void drawTransparentGradient(PdfContentByte cb, Graphics2D g2, GradientPaint gp, GeneralPath path, boolean fill) {

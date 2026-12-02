@@ -127,3 +127,11 @@ The Alchemy API documentation can be found in the [javadocs folder](javadocs).
 - **Freeze** (Enter / MIDI) bakes live strokes; **Layers** keeps only the newest 35-350 strokes
 
 The Spout bridge (`lib/spoutbridge.dll`) is built from `native/spoutbridge` with MinGW and the Spout2 SDK.
+
+## Performance notes
+
+- Live brushes ask for a redraw; the canvas renders at most once per frame (cap in Layers > Performance)
+- Strokes that have stopped changing are cached; each frame only redraws what is still moving
+- Freeze helps: frozen strokes go into the cache
+- Spout transparent output reuses the canvas's stroke layer, and unchanged frames are not resent
+- Java 17/21 is recommended over 8 (faster anti-aliasing renderer); the installer picks it if present

@@ -171,7 +171,7 @@ public class PerlinFlow extends AlcModule implements AlcConstants {
         while (fields.size() > MAX_LIVE) {
             fields.remove(0);
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     // ---------------------------------------------------------- Animation
@@ -204,7 +204,7 @@ public class PerlinFlow extends AlcModule implements AlcConstants {
             f.angle += f.angleVel * dt;
             update(f);
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     private void update(Field f) {

@@ -233,7 +233,7 @@ public class OscilloscopeRibbon extends AlcModule implements AlcConstants {
             }
             update(s);
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     private Scope build() {
@@ -296,10 +296,7 @@ public class OscilloscopeRibbon extends AlcModule implements AlcConstants {
             return;
         }
         buffer = audio.getWaveform(buffer);
-        IdentityHashMap<AlcShape, Boolean> onCanvas = new IdentityHashMap<AlcShape, Boolean>();
-        for (AlcShape sh : canvas.shapes) {
-            onCanvas.put(sh, Boolean.TRUE);
-        }
+        IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
         IdentityHashMap<AlcShape, Boolean> gone = new IdentityHashMap<AlcShape, Boolean>();
         Iterator<Scope> it = scopes.iterator();
         while (it.hasNext()) {
@@ -324,7 +321,7 @@ public class OscilloscopeRibbon extends AlcModule implements AlcConstants {
                 }
             }
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     /** Leave a copy of the current wave behind; age, drift and fade the older copies. */

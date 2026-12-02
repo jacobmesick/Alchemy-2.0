@@ -192,7 +192,7 @@ public class HarmonicStipple extends AlcModule implements AlcConstants {
         while (patches.size() > MAX_LIVE) {
             patches.remove(0);
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 
     /** Place one dot; its size depends on the balance of bass, mids and highs. */
@@ -267,7 +267,12 @@ public class HarmonicStipple extends AlcModule implements AlcConstants {
                 }
                 p.made += n;
                 if (n > 0) {
-                    p.settledShape.setPath(new GeneralPath(p.settled));
+                    // the shape draws the growing path itself: just tell the canvas it changed
+                    if (p.settledShape.getPath() != p.settled) {
+                        p.settledShape.setPath(p.settled);
+                    } else {
+                        p.settledShape.touch();
+                    }
                 }
             }
             if (p.grains > 0) {
@@ -285,6 +290,6 @@ public class HarmonicStipple extends AlcModule implements AlcConstants {
                 it.remove();   // finished and nothing twinkles
             }
         }
-        canvas.redraw(true);
+        canvas.requestRedraw();
     }
 }
