@@ -1,0 +1,24 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+
+<plugin id="org.alchemy.create.lightning" version="1.0.0">
+
+    <requires>
+        <import plugin-id="org.alchemy.core"/>
+    </requires>
+
+    <runtime>
+        <library id="lightning" path="/" type="code">
+            <export prefix="*" />
+        </library>
+        <library type="resources" path="data/" id="data" />
+    </runtime>
+
+    <extension plugin-id="org.alchemy.core" point-id="Create" id="lightningCreate">
+        <parameter id="class" value="org.alchemy.create.Lightning"/>
+        <parameter id="name" value="Lightning"/>
+        <parameter id="description" value="Forking lightning strikes along your stroke on the beat" />
+        <parameter id="icon" value="icon.png" />
+    </extension>
+
+</plugin>

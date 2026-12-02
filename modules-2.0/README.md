@@ -12,6 +12,7 @@ New brushes for Alchemy 2.0. Build one with:
 | oscilloscopeRibbon | Create | The live waveform rides along your stroke (Sync like a scope trigger); Ribbon fill; Feedback leaves drifting, fading echoes; baked by Freeze |
 | pulseDots | Create | Dotted strokes whose dots march, jump and swell with the music (uses the shared audio engine) |
 | kintsugi | Create | Cracks mended with gold: jagged tapered seams with branches and a shadow; Grow (jumps on kick/snare), Shine with the hats; baked by Freeze |
+| lightning | Create | Forking lightning strikes along your stroke (or down from the top on a click) on kick/snare/hat; Chaos, Forks, Fade, Flicker re-strikes, Hold, Electric colours + Halo; baked by Freeze |
 | frequencyComb | Create | A live spectrum analyser bent along your stroke (bass to treble); Teeth or filled Skyline, Mirror, Tilt; baked by Freeze |
 | livingPulse | Affect | Every stroke drawn while it is on (any brush) breathes with the music: Swell, Kick, Wobble, Flicker, Stagger; baked by Freeze |
 | transientStamp | Create | Stamps shapes from the `shapes` folder (PDF paths, whole SVG files) on kick / snare / hat; Walk steps along the last stroke with the pen up; Fade for live use |
