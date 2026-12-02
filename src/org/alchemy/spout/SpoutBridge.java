@@ -1,6 +1,6 @@
 /*
  * SpoutBridge - Java side of spoutbridge.dll (Spout SDK, SpoutDX sender).
- * Part of Alchemy Plus (http://al.chemy.org). GPL v3.
+ * Part of Alchemy 2.0 (http://al.chemy.org). GPL v3.
  */
 package org.alchemy.spout;
 

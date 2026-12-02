@@ -20,7 +20,7 @@ import javax.sound.sampled.Mixer;
 import javax.sound.sampled.TargetDataLine;
 
 /**
- * Shared audio analysis for every module (Alchemy Plus).
+ * Shared audio analysis for every module (Alchemy 2.0).
  *
  * One input is analysed once for the whole application. Modules read it with
  * {@code audio.getLevel()}, {@code audio.getBass()}, {@code audio.getHigh()},

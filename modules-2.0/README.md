@@ -1,8 +1,8 @@
-# Alchemy Plus modules
+# Alchemy 2.0 modules
 
-New brushes for Alchemy Plus. Build one with:
+New brushes for Alchemy 2.0. Build one with:
 
-    ./build-module.sh modules-plus/<name> <output-folder>
+    ./build-module.sh modules-2.0/<name> <output-folder>
 
 | Module | Type | What it does |
 |---|---|---|

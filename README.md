@@ -1,7 +1,53 @@
-# UPDATE - Alchemy is no longer maintained.
-This repository is for archival purposes.
+# Alchemy 2.0 (community edition)
+
+A community continuation of **Alchemy**, the experimental open drawing project created by
+**Karl D.D. Willis** and **Jacob Hina** ([al.chemy.org](http://al.chemy.org),
+[original repository](https://github.com/karldd/Alchemy)). The original project is no longer
+maintained; this edition picks it up with a focus on **live visuals and performance**.
+It is not an official release from the original authors.
+
+## What's new in 2.0
+
+- **Spout output** built in: the toolbar's *Spout* button sends the canvas live to Resolume,
+  TouchDesigner, OBS (Spout plugin) and other Spout apps on Windows. Right-click for options:
+  transparent background, premultiplied alpha, fixed 1920x1080 and frame rate. Toolbars, guides
+  and the recording indicator are never sent.
+- **Shared audio engine** (*Audio* button): one input for every brush (e.g. a Voicemeeter bus
+  carrying the DJ mix) with live meters, beat detection, sensitivity, beat gap, gain/auto-gain,
+  bass range, smoothing and a BPM estimate. Modules read it through the `audio` field.
+- **New brushes** in [`modules-2.0/`](modules-2.0):
+  - **Pulse Dots**: dotted strokes whose dots march, jump on beats and swell with the bass
+  - **Gradient Trail**: strokes age along a two-colour gradient and fade away, optionally in time with the BPM
+  - **MIDI Brush**: brush size, jitter, hue, opacity and radial symmetry on MIDI knobs and faders (with MIDI learn)
+  - **Flow Field**: particles trace a drifting noise field
+- Toolbar rework: *Clear* moved to the right edge, away from the other tools.
+- Fix: startup no longer fails when no Affect modules are installed.
+
+## Building
+
+Requires a JDK (8 or newer, compiled for Java 8).
+
+    ./build.sh                                  # -> dist/Alchemy2.jar (runnable, libraries bundled)
+    ./build-module.sh modules-2.0/pulseDots out # -> out/org.alchemy.create.pulseDots-1.0.0.zip
+
+Run from a folder that contains `modules/` (module zips) and `lib/` (native DLLs: the jpen
+tablet libraries and `spoutbridge.dll` for Spout):
+
+    javaw -Djava.library.path=lib -jar Alchemy2.jar
+
+The Spout bridge is a small JNI wrapper around the official
+[Spout SDK](https://github.com/leadedge/Spout2) (SpoutDX sender); Java side in
+`src/org/alchemy/spout/SpoutBridge.java`.
+
+## Credits and licence
+
+Alchemy was initiated by Karl D.D. Willis and Jacob Hina, with many contributors (see below).
+Copyright 2007-2010 Karl D.D. Willis. Released under the GNU General Public License v3; see
+[LICENSE.md](LICENSE.md). Alchemy 2.0 changes are released under the same licence.
 
 ----
+
+## The original Alchemy README
 
 # Alchemy
 Alchemy is an open drawing project aimed at exploring how we can sketch, draw, and create on computers in new ways. Alchemy isn’t software for creating finished artwork, but rather a sketching environment that focuses on the absolute initial stage of the creation process. Experimental in nature, Alchemy lets you brainstorm visually to explore an expanded range of ideas and possibilities in a serendipitous way.

@@ -1,10 +1,10 @@
 #!/bin/bash
-# Builds "Alchemy Plus" (core only) into dist-plus/AlchemyPlus.jar - a single runnable jar
+# Builds "Alchemy 2.0" (core only) into dist/Alchemy2.jar - a single runnable jar
 # that bundles the libraries Alchemy needs on Windows. Modules are built separately.
 set -e
 cd "$(dirname "$0")"
-OUT=build-plus
-rm -rf "$OUT" && mkdir -p "$OUT/classes" "$OUT/fat" dist-plus
+OUT=build
+rm -rf "$OUT" && mkdir -p "$OUT/classes" "$OUT/fat" dist
 
 LIBS="lib/foxtrot.jar lib/jpf/jpf.jar lib/jpf/commons-logging.jar lib/PDFRenderer.jar lib/itext.jar
       lib/mime-util.jar lib/jpen/jpen-2.jar lib/miglayout.jar lib/beads.jar
@@ -26,5 +26,5 @@ mkdir -p "$OUT/classes/org/alchemy/data" && cp -r src/org/alchemy/data/. "$OUT/c
 for j in $LIBS; do [ -f "$j" ] && (cd "$OUT/fat" && unzip -qo "../../$j" -x 'META-INF/*'); done
 cp -r "$OUT/classes/." "$OUT/fat/"
 printf 'Main-Class: org.alchemy.core.Alchemy\n' > "$OUT/manifest.mf"
-(cd "$OUT/fat" && jar cfm ../../dist-plus/AlchemyPlus.jar ../manifest.mf .)
-ls -la dist-plus/AlchemyPlus.jar
+(cd "$OUT/fat" && jar cfm ../../dist/Alchemy2.jar ../manifest.mf .)
+ls -la dist/Alchemy2.jar

@@ -9,7 +9,7 @@
  * With Trail on, strokes age like Gradient Trail: older strokes step from the
  * Start colour to the End colour, the oldest fade out and are removed.
  *
- * Audio comes from Alchemy Plus's shared engine (toolbar > Audio), where the
+ * Audio comes from Alchemy 2.0's shared engine (toolbar > Audio), where the
  * input, beat sensitivity and other audio settings are set once for all brushes.
  *
  * Alchemy is free software: you can redistribute it and/or modify

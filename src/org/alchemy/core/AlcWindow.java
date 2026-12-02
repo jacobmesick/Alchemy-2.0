@@ -78,7 +78,7 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
         this.addWindowListener(this);
         this.addKeyListener(this);              // Key Listener
         this.setFocusable(true);                // Make the key listener focusable so we can get key events
-        this.setTitle("Alchemy");               // Title of the frame - Dock name should also be set -Xdock:name="Alchemy"
+        this.setTitle("Alchemy 2.0");               // Title of the frame - Dock name should also be set -Xdock:name="Alchemy"
         this.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);  // Let the exitAlchemy function take care of closing
         //this.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 

@@ -24,7 +24,7 @@ import javax.swing.Timer;
 import org.alchemy.spout.SpoutBridge;
 
 /**
- * Spout output built into Alchemy Plus: publishes the canvas as the Spout
+ * Spout output built into Alchemy 2.0: publishes the canvas as the Spout
  * sender "Alchemy" (Resolume, TouchDesigner, OBS, Blender...). Toolbars,
  * guides and the record indicator are never included.
  */

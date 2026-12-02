@@ -48,7 +48,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     //private JButton swatchButton;
     /** The main tool bar inside the toolbar */
     private AlcToolBarMain mainToolBar;
-    /** Alchemy Plus settings panels */
+    /** Alchemy 2.0 settings panels */
     private AlcSpoutPanel spoutPanel;
     private AlcAudioPanel audioPanel;
     /** The swatch tool bar inside the toolbar */
@@ -1007,10 +1007,10 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         // Shortcuts - Modifier Delete/Backspace
         Alchemy.shortcuts.setShortcut(clearButton, KeyEvent.VK_BACK_SPACE, "clearTitle", clearAction, KEY_MODIFIER);
         Alchemy.canvas.getActionMap().put(clearTitle, clearAction);
-        // Alchemy Plus: Clear sits at the right edge (added below), away from the other tools
+        // Alchemy 2.0: Clear sits at the right edge (added below), away from the other tools
 
         //////////////////////////////////////////////////////////////
-        // SPOUT BUTTON (Alchemy Plus)
+        // SPOUT BUTTON (Alchemy 2.0)
         //////////////////////////////////////////////////////////////
         final AlcToggleButton spoutButton = new AlcToggleButton();
         AbstractAction spoutAction = new AbstractAction() {
@@ -1047,7 +1047,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         toolBar.add(spoutButton);
 
         //////////////////////////////////////////////////////////////
-        // AUDIO BUTTON (Alchemy Plus)
+        // AUDIO BUTTON (Alchemy 2.0)
         //////////////////////////////////////////////////////////////
         AbstractAction audioAction = new AbstractAction() {
 
