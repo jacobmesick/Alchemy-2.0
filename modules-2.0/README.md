@@ -10,3 +10,20 @@ New brushes for Alchemy 2.0. Build one with:
 | flowField | Create | Particles trace a drifting noise field |
 | gradientTrail | Create | Strokes age along a two-colour gradient; oldest fade out; optional live/BPM ageing |
 | pulseDots | Create | Dotted strokes whose dots march, jump and swell with the music (uses the shared audio engine) |
+| transientStamp | Create | Stamps shapes from the `shapes` folder (PDF paths, whole SVG files) on kick / snare / hat; Walk steps along the last stroke with the pen up; Fade for live use |
+
+## Live -> Bake (Freeze)
+
+Brushes with moving strokes register with `org.alchemy.core.AlcLive`. Press
+**Freeze** in the toolbar, the **Enter** key, or a MIDI button learned by
+right-clicking Freeze, and every live stroke is baked in place as an ordinary
+shape. New strokes start live again.
+
+## Shared helpers for brushes
+
+- `audio` (AlcAudio) - level, bass, 8 bands, spectrum, waveform, kick/snare/hat
+  counts and listeners, pitch
+- `AlcMidi` - one shared MIDI input (notes and CCs, learn)
+- `AlcStamps.get()` - unit-size stamp outlines from the `shapes` folder
+- `AlcSvg.read(file)` - outlines from an SVG file
+- `textures` folder - background images listed in View > Textures
