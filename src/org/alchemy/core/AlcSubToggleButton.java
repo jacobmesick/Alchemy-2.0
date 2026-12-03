@@ -61,7 +61,7 @@ public class AlcSubToggleButton extends JToggleButton implements AlcConstants {
             if (isSelected()) {
                 g2.setColor(AlcTheme.ACCENT);
                 g2.fillRoundRect(0, 1, getWidth(), getHeight() - 2, 8, 8);
-                setForeground(java.awt.Color.WHITE);
+                setForeground(AlcTheme.ON_ACCENT);
             } else {
                 if (getModel().isRollover()) {
                     g2.setColor(AlcTheme.pick(new java.awt.Color(0, 0, 0, 30), new java.awt.Color(255, 255, 255, 30)));

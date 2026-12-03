@@ -808,6 +808,20 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         }
 
         this.add(helpMenu);
+
+        // Alchemy 2.0: the logo on the left, live readouts on the right
+        if (Alchemy.OS != OS_MAC) {
+            javax.swing.ImageIcon logo = AlcUtil.getImageIcon("alchemy-logo20.png");
+            if (logo != null) {
+                javax.swing.JLabel logoLabel = new javax.swing.JLabel(new javax.swing.ImageIcon(
+                        logo.getImage().getScaledInstance(16, 16, java.awt.Image.SCALE_SMOOTH)));
+                logoLabel.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
+                logoLabel.setToolTipText("Alchemy 2.0 (community edition)");
+                this.add(logoLabel, 0);
+            }
+            this.add(javax.swing.Box.createHorizontalGlue());
+            this.add(new AlcStatus());
+        }
     }
 
     /** Get a string from the resource bundle */

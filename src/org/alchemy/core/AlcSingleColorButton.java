@@ -146,6 +146,9 @@ class AlcSingleColorButton extends JComponent implements MouseListener, AlcPopup
 
         g.setColor(Alchemy.canvas.getColor());
         g.fillRect(5, 5, 59, 46);
+        // Alchemy 2.0: outline, so black still shows on the dark theme
+        g.setColor(AlcTheme.pick(new Color(120, 120, 120), new Color(110, 110, 120)));
+        g.drawRect(5, 5, 58, 45);
         return image;
     }
 

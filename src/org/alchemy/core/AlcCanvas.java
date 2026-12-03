@@ -624,10 +624,21 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         }
         // Alchemy 2.0: a docked toolbar sits above the canvas
         int y = 0;
+        int h = windowSize.height;
         if (AlcTheme.isDocked() && Alchemy.toolBar != null) {
             y = Alchemy.toolBar.getTotalHeight();
+            h -= y;
+            if (Alchemy.toolBar instanceof AlcToolBar) {
+                AlcToolBar tb = (AlcToolBar) Alchemy.toolBar;
+                int hostH = tb.getHostHeight();
+                if (hostH > 0) {
+                    // the window size includes the title bar: use the real content area
+                    h = hostH - y;
+                }
+                h -= tb.getBottomBarHeight();
+            }
         }
-        int h = Math.max(50, windowSize.height - y);
+        h = Math.max(50, h);
         if (getX() != x || getY() != y || getWidth() != windowSize.width || getHeight() != h) {
             this.setBounds(x, y, windowSize.width, h);
             redraw(true);

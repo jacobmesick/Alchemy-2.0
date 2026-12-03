@@ -28,9 +28,13 @@ public final class AlcTheme {
     private static final boolean DOCKED = PREFS.getBoolean("docked", true);
 
     // ---- palette
-    /** Purple accent */
-    public static final Color ACCENT = new Color(154, 92, 255);
-    public static final Color ACCENT_LIGHT = new Color(190, 150, 255);
+    /** Green accent, taken from the Alchemy logo */
+    public static final Color ACCENT = new Color(53, 175, 45);
+    public static final Color ACCENT_LIGHT = new Color(110, 225, 92);
+    /** Slider fills: a deeper green so the value line stands out */
+    public static final Color ACCENT_DEEP = new Color(40, 132, 34);
+    /** Text drawn on top of the accent colour */
+    public static final Color ON_ACCENT = new Color(14, 18, 14);
     static final Color TEXT = new Color(222, 222, 228);
     static final Color TEXT_DIM = new Color(150, 150, 160);
     static final Color BG = new Color(30, 30, 34);
@@ -198,7 +202,7 @@ public final class AlcTheme {
                 int r = (p >> 16) & 255, gr = (p >> 8) & 255, b = p & 255;
                 Color.RGBtoHSB(r, gr, b, hsb);
                 if (hsb[1] > 0.25f) {
-                    // Alchemy's green "on" highlights become the purple accent; other colours stay
+                    // Alchemy's green "on" highlights follow the accent colour; other colours stay
                     if (hsb[0] > 0.18f && hsb[0] < 0.48f) {
                         float[] acc = Color.RGBtoHSB(ACCENT.getRed(), ACCENT.getGreen(), ACCENT.getBlue(), null);
                         int c = Color.HSBtoRGB(acc[0], Math.min(1f, hsb[1] * 0.9f + 0.1f), Math.min(1f, hsb[2] * 1.05f));

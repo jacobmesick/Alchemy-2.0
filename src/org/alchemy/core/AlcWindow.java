@@ -141,6 +141,9 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
         // Add the UI on top of the canvas
         layeredPane.add(Alchemy.canvas, new Integer(1));
         layeredPane.add(Alchemy.toolBar, new Integer(2));
+        if (Alchemy.toolBar instanceof AlcToolBar) {
+            ((AlcToolBar) Alchemy.toolBar).installBottomBar(layeredPane);
+        }
 
         // FRAME
         layeredPane.setPreferredSize(windowSize);
@@ -443,6 +446,18 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
      *  This method should only be called after pack() or show() has been called for the Frame. 
      */
     private void setFrameIconImage() {
+        // Alchemy 2.0: give Windows every size, so the taskbar shows the green logo sharply
+        java.util.List<Image> icons = new java.util.ArrayList<Image>();
+        for (String n : new String[]{"alchemy-logo20.png", "alchemy-logo26.png", "alchemy-logo64.png"}) {
+            Image im = AlcUtil.getImage(n);
+            if (im != null) {
+                icons.add(im);
+            }
+        }
+        if (!icons.isEmpty()) {
+            this.setIconImages(icons);
+            return;
+        }
         java.awt.Insets insets = this.getInsets();
         int titleBarHeight = insets.top;
         if (titleBarHeight == 32) {
@@ -529,6 +544,10 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
                 Alchemy.canvas.setAutoToggleToolBar(true);
                 Alchemy.toolBar.attachToolBar();
             }
+        }
+        // Alchemy 2.0: the docked layout changes, so place the canvas again
+        if (windowSize != null && Alchemy.canvas != null) {
+            Alchemy.canvas.resizeCanvas(new Dimension(windowSize));
         }
     }
 

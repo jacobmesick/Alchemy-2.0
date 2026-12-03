@@ -95,7 +95,11 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     private AlcToggleButton zoomButton;
     
     /** Detach toolbar button */ 
-    private JButton detachButton;
+    private AlcButton detachButton;
+    /** Alchemy 2.0: the buttons that flip between tools and colours (hidden when docked) */
+    private AlcButton reswatchButton, deswatchButton;
+    /** Alchemy 2.0: where the colour bar lives when docked (the window's layered pane) */
+    private JLayeredPane bottomHost;
     /** Transparency slider */
     private AlcSlider transparencySlider;
     /** Sections within the sub toolbar - either loaded or not */
@@ -249,7 +253,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         // Switch to Tools Bar Button
         //////////////////////////////////////////////////////////////
 
-        AlcButton deswatchButton = new AlcButton(toolBarFlipAction);
+        deswatchButton = new AlcButton(toolBarFlipAction);
         deswatchButton.setup("", getS("flipToolbarDescription"), AlcUtil.getUrlPath("switch-swatch.png"));
         //total top margin is 8 - 2 by Jpanel, 6 here
         deswatchButton.setBorder(BorderFactory.createEmptyBorder(6, 5, 6, 5));
@@ -679,7 +683,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         // SWITCH TO SWATCH BAR BUTTON
         //////////////////////////////////////////////////////////////
 
-        AlcButton reswatchButton = new AlcButton(toolBarFlipAction);
+        reswatchButton = new AlcButton(toolBarFlipAction);
         reswatchButton.setup("", getS("flipToolbarDescription"), AlcUtil.getUrlPath("switch-tools.png"));
         reswatchButton.setBorder(BorderFactory.createEmptyBorder(0, 0, 5, 0));
         toolBar.add(reswatchButton);
@@ -1230,44 +1234,23 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         // DETACH BUTTON
         //////////////////////////////////////////////////////////////
 
-        JPanel topAlign = new JPanel();
-        topAlign.setOpaque(false);
-        topAlign.setLayout(new BoxLayout(topAlign, BoxLayout.PAGE_AXIS));
-
-        detachButton = new JButton(AlcUtil.getImageIcon("palette-detach.png"));
-        detachButton.setRolloverIcon(AlcUtil.getImageIcon("palette-detach-over.png"));
-        detachButton.setToolTipText(
-                "Detach the toolbar to a seperate palette");
-
-        // Compensate for the windows border
-        if (Alchemy.OS == OS_MAC) {
-            detachButton.setMargin(new Insets(2, 0, 0, 2));
-        } else {
-            detachButton.setMargin(new Insets(2, 0, 0, 7));
-        }
-
-        detachButton.setBorderPainted(false);
-        detachButton.setContentAreaFilled(false);
-        detachButton.setFocusPainted(false);
-
-        detachButton.addActionListener(new ActionListener() {
+        detachButton = new AlcButton(new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
                 Alchemy.window.setPalette(true);
             }
         });
+        detachButton.setup("Detach", "Detach the toolbar to a separate floating palette", AlcUtil.getUrlPath("detach.png"));
 
-        topAlign.add(detachButton);
-
-        // Right edge: Clear, then the detach button
+        // Right edge: Clear, then Detach
         JPanel rightSide = new JPanel();
         rightSide.setOpaque(false);
         rightSide.setLayout(new FlowLayout(FlowLayout.RIGHT, 10, 8));
         rightSide.add(clearButton);
+        rightSide.add(detachButton);
         JPanel rightGroup = new JPanel(new BorderLayout());
         rightGroup.setOpaque(false);
         rightGroup.add(rightSide, BorderLayout.CENTER);
-        rightGroup.add(topAlign, BorderLayout.LINE_END);
 
         toolBarGroup.add(toolBar, BorderLayout.LINE_START);
         toolBarGroup.add(rightGroup, BorderLayout.LINE_END);
@@ -1682,6 +1665,15 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         this.setToolBarVisible(false);
         this.remove(toolBars);
         this.remove(Alchemy.menuBar);
+        // Alchemy 2.0: the colour bar goes back into the palette with the tools
+        if (bottomHost != null && swatchToolBar.getParent() == bottomHost) {
+            bottomHost.remove(swatchToolBar);
+            bottomHost.repaint();
+        }
+        if (reswatchButton != null) {
+            reswatchButton.setVisible(true);
+            deswatchButton.setVisible(true);
+        }
     }
 
     /** Called when attaching the toolbar from the palette */
@@ -1699,6 +1691,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         this.add("South", toolBars);
         this.calculateTotalHeight();
         this.detachButton.setVisible(true);
+        updateDocking();
         this.revalidate();
         refreshToolBar();
         this.setToolBarVisible(true);
@@ -1798,8 +1791,86 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     public void refreshRClickPicker(){
         rClickPicker.refreshRClick();
     }
+    /** Alchemy 2.0: give the toolbar the window's layered pane, for the bottom colour bar */
+    void installBottomBar(JLayeredPane host) {
+        bottomHost = host;
+        host.addComponentListener(new java.awt.event.ComponentAdapter() {
+
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                layoutBottomBar();
+                if (AlcTheme.isDocked() && Alchemy.canvas != null && Alchemy.window != null
+                        && Alchemy.window.getWindowSize() != null) {
+                    Alchemy.canvas.resizeCanvas(new Dimension(Alchemy.window.getWindowSize()));
+                }
+            }
+        });
+        updateDocking();
+    }
+
+    /** Alchemy 2.0: docked = colours in their own bar at the bottom, no flip buttons */
+    void updateDocking() {
+        boolean docked = AlcTheme.isDocked() && bottomHost != null;
+        if (reswatchButton != null) {
+            reswatchButton.setVisible(!docked);
+        }
+        if (deswatchButton != null) {
+            deswatchButton.setVisible(!docked);
+        }
+        if (docked) {
+            if (swatched) {
+                toolBars.remove(swatchToolBar);
+                toolBars.add("Center", mainToolBar);
+                swatched = false;
+                refreshSubToolBar();
+            }
+            if (swatchToolBar.getParent() != bottomHost) {
+                bottomHost.add(swatchToolBar, Integer.valueOf(2));
+            }
+            swatchToolBar.setVisible(true);
+            layoutBottomBar();
+            if (colorButton != null) {
+                colorButton.refresh();
+            }
+        } else if (bottomHost != null && swatchToolBar.getParent() == bottomHost) {
+            bottomHost.remove(swatchToolBar);
+            bottomHost.repaint();
+        }
+        toolBars.revalidate();
+    }
+
+    /** Height of the bottom colour bar (0 when it is not shown) */
+    int getBottomBarHeight() {
+        if (bottomHost != null && swatchToolBar.getParent() == bottomHost && AlcTheme.isDocked()) {
+            return swatchToolBar.getHeight();
+        }
+        return 0;
+    }
+
+    /** Height of the area the canvas can use, below the menus and above the colour bar */
+    int getHostHeight() {
+        return bottomHost == null ? 0 : bottomHost.getHeight();
+    }
+
+    private void layoutBottomBar() {
+        int bh = getBottomBarHeight();
+        if (bh == 0) {
+            return;
+        }
+        int w = bottomHost.getWidth(), h = bottomHost.getHeight();
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        swatchToolBar.setBounds(0, h - bh, w, bh);
+        swatchToolBar.revalidate();
+        swatchToolBar.repaint();
+    }
+
     @Override
     public void flipToolBar(){
+        if (AlcTheme.isDocked() && bottomHost != null) {
+            return;   // Alchemy 2.0: colours have their own bar at the bottom
+        }
         //is toolbar currently set to "swatch view"? intitially false.
         if(swatched){
           toolBars.remove(swatchToolBar);
