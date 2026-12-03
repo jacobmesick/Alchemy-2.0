@@ -30,6 +30,11 @@ crackle-glazed celadon tile ([logo files](docs/logo)). (Earlier builds of this f
   - **Gradient Trail**: strokes age along a two-colour gradient and fade away, optionally in time with the BPM
   - **MIDI Brush**: brush size, jitter, hue, opacity and radial symmetry on MIDI knobs and faders (with MIDI learn)
   - **Flow Field**: particles trace a drifting noise field
+  - **Smoke Drift**: charcoal strokes that turn to smoke - the wisps fray, curl apart on a turning
+    breeze, rise and fade; kicks send a gust through them
+  - **Particle Burst**: strokes made of particles that explode on every kick and pull back together
+    (or burst once and scatter away)
+  - **Glitter**: twinkling trails of four-point stars and specks that flash with the hi-hats
   - **Circuit Trace**: loose drawing becomes straight horizontal, vertical and 45° runs with crisp corners,
     like circuit boards and subway maps; pressure sets thickness, parallel "bus" lines, end pads, an optional grid,
     random 45° doglegs and tiny part-like rectangles, and traces that pulse with the bass and shake on the beat
