@@ -619,7 +619,16 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             x = Alchemy.toolBar.toolBarWidth;
             windowSize.width -= Alchemy.toolBar.toolBarWidth;
         }
-        this.setBounds(x, 0, windowSize.width, windowSize.height);
+        // Alchemy 2.0: a docked toolbar sits above the canvas
+        int y = 0;
+        if (AlcTheme.isDocked() && Alchemy.toolBar != null) {
+            y = Alchemy.toolBar.getTotalHeight();
+        }
+        int h = Math.max(50, windowSize.height - y);
+        if (getX() != x || getY() != y || getWidth() != windowSize.width || getHeight() != h) {
+            this.setBounds(x, y, windowSize.width, h);
+            redraw(true);
+        }
     }
 
     /** Clear all shapes and then redraws the canvas */

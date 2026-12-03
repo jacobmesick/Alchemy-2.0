@@ -37,11 +37,11 @@ public class AlcToggleButton extends JToggleButton implements AlcShortcutInterfa
 //    private Color centreBottom = new Color(149, 149, 149);
 //    private Color innerMiddle = new Color(122, 122, 122);
 //    private Color outerMiddle = new Color(85, 85, 85);
-    private Color centreTop = new Color(233, 233, 233);
-    private Color centreMiddle = new Color(187, 187, 187);
-    private Color centreBottom = new Color(197, 197, 197);
-    private Color innerMiddle = new Color(170, 170, 170);
-    private Color outerMiddle = new Color(133, 133, 133);
+    private Color centreTop = AlcTheme.pick(new Color(233, 233, 233), new Color(120, 80, 200));
+    private Color centreMiddle = AlcTheme.pick(new Color(187, 187, 187), new Color(90, 58, 160));
+    private Color centreBottom = AlcTheme.pick(new Color(197, 197, 197), new Color(100, 66, 175));
+    private Color innerMiddle = AlcTheme.pick(new Color(170, 170, 170), new Color(80, 52, 140));
+    private Color outerMiddle = AlcTheme.pick(new Color(133, 133, 133), AlcTheme.ACCENT);
     private Image backgroundImage;
 
     public AlcToggleButton() {

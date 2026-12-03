@@ -328,6 +328,26 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         viewMenu.add(unloadBackgroundImageItem);
         // Alchemy 2.0: textures folder
         viewMenu.add(AlcTextures.createMenu());
+        // Alchemy 2.0: look options (take effect after a restart)
+        viewMenu.addSeparator();
+        final javax.swing.JCheckBoxMenuItem darkItem = new javax.swing.JCheckBoxMenuItem("Dark Theme (restart)", AlcTheme.darkPref());
+        darkItem.addActionListener(new java.awt.event.ActionListener() {
+
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                AlcTheme.setDarkPref(darkItem.isSelected());
+                javax.swing.JOptionPane.showMessageDialog(Alchemy.window, "The new look appears next time Alchemy starts.", "Dark Theme", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+            }
+        });
+        viewMenu.add(darkItem);
+        final javax.swing.JCheckBoxMenuItem dockItem = new javax.swing.JCheckBoxMenuItem("Dock Toolbar - always visible (restart)", AlcTheme.dockedPref());
+        dockItem.addActionListener(new java.awt.event.ActionListener() {
+
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                AlcTheme.setDockedPref(dockItem.isSelected());
+                javax.swing.JOptionPane.showMessageDialog(Alchemy.window, "This takes effect next time Alchemy starts.", "Dock Toolbar", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+            }
+        });
+        viewMenu.add(dockItem);
 
         this.add(viewMenu);
 

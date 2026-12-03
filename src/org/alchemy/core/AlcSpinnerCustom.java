@@ -160,7 +160,7 @@ public class AlcSpinnerCustom extends JComponent implements MouseListener, Mouse
             g2.fillRect(1, 1, textAreaWidth - 2, height - 2);
         }
 
-        g2.setColor(Color.BLACK);
+        g2.setColor(AlcTheme.isDark() ? AlcTheme.TEXT : Color.BLACK);
 
         String valueString = Integer.toString(value);
 

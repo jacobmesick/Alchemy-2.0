@@ -70,7 +70,7 @@ class AlcToolBarSub extends JPanel implements AlcConstants {
 
         //int panelWidth = getWidth();
 
-        GradientPaint gradientPaint = new GradientPaint(0, 0, new Color(215, 215, 215, 235), 0, height, new Color(207, 207, 207, 235), true);
+        GradientPaint gradientPaint = new GradientPaint(0, 0, AlcTheme.pick(new Color(215, 215, 215, 235), new Color(36, 36, 41, 250)), 0, height, AlcTheme.pick(new Color(207, 207, 207, 235), new Color(31, 31, 35, 250)), true);
         if (g instanceof Graphics2D) {
             Graphics2D g2 = (Graphics2D) g;
             // Turn on text antialias - windows does not use it by default

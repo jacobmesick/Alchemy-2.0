@@ -91,7 +91,7 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
             g2.setColor(COLOR_UI_START);
             g2.fillRect(1, 1, width - 2, height - 2);
         }
-        g2.setColor(Color.LIGHT_GRAY);
+        g2.setColor(AlcTheme.isDark() ? new Color(110, 70, 190) : Color.LIGHT_GRAY);
         if (borderPainting) {
             if (fillPainting) {
                 g2.fillRect(1, 1, displayValue, height - 2);
@@ -111,9 +111,9 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
             if (displayValueMinus >= 0) {
                 g2.drawLine(displayValueMinus, 0, displayValueMinus, height);
             }
-            g2.setColor(Color.BLACK);
+            g2.setColor(AlcTheme.isDark() ? AlcTheme.ACCENT_LIGHT : Color.BLACK);
         } else {
-            g2.setColor(line);
+            g2.setColor(AlcTheme.isDark() ? AlcTheme.ACCENT_LIGHT : line);
         }
         //g2.setStroke(new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL));
         g2.drawLine(displayValue, 0, displayValue, height);

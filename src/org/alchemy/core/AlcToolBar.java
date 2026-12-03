@@ -220,7 +220,8 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         this.windowSize = new Dimension(Alchemy.window.getWindowSize().width, mainToolBar.getHeight());
 
         // Turn off the visibility until the mouse enters the top of the screen
-        setToolBarVisible(false);
+        // (Alchemy 2.0: a docked toolbar is always visible, above the canvas)
+        setToolBarVisible(AlcTheme.isDocked());
     }
     
     private AlcToolBarMain loadSwatchBar(){
@@ -1196,25 +1197,34 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         //////////////////////////////////////////////////////////////
         // FOLDER BUTTONS (Alchemy 2.0): shape files and textures
         //////////////////////////////////////////////////////////////
-        AlcButton shapesFolderButton = new AlcButton(new AbstractAction() {
+        // one "Folders" button with a small menu, to keep the toolbar compact
+        final javax.swing.JPopupMenu foldersMenu = new javax.swing.JPopupMenu();
+        javax.swing.JMenuItem shapesItem = new javax.swing.JMenuItem("Shape Files (SVG / PDF stamps)");
+        shapesItem.addActionListener(new java.awt.event.ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
                 AlcTextures.openFolder(AlcTextures.shapesFolder());
             }
         });
-        shapesFolderButton.setup("Shape Files", "Open the shapes folder - SVG and PDF files used as stamps",
-                AlcUtil.getUrlPath("folder-shapes.png"));
-        toolBar.add(shapesFolderButton);
-
-        AlcButton texturesFolderButton = new AlcButton(new AbstractAction() {
+        javax.swing.JMenuItem texturesItem = new javax.swing.JMenuItem("Textures (background images)");
+        texturesItem.addActionListener(new java.awt.event.ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
                 AlcTextures.openFolder(AlcTextures.folder());
             }
         });
-        texturesFolderButton.setup("Textures", "Open the textures folder - background images (pick one in View > Textures)",
-                AlcUtil.getUrlPath("folder-textures.png"));
-        toolBar.add(texturesFolderButton);
+        foldersMenu.add(shapesItem);
+        foldersMenu.add(texturesItem);
+        final AlcButton foldersButton = new AlcButton(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                java.awt.Component src = (java.awt.Component) e.getSource();
+                foldersMenu.show(src, 0, src.getHeight());
+            }
+        });
+        foldersButton.setup("Folders", "Open the shapes folder (SVG / PDF stamps) or the textures folder",
+                AlcUtil.getUrlPath("folder-shapes.png"));
+        toolBar.add(foldersButton);
 
         //////////////////////////////////////////////////////////////
         // DETACH BUTTON
@@ -1281,6 +1291,13 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         this.revalidate();
         this.repaint();
         checkSubSections();
+        // Alchemy 2.0: the docked toolbar's height changes with the brush - keep the canvas below it
+        if (AlcTheme.isDocked() && Alchemy.window != null && Alchemy.canvas != null) {
+            Dimension ws = Alchemy.window.getWindowSize();
+            if (ws != null) {
+                Alchemy.canvas.resizeCanvas(new Dimension(ws));
+            }
+        }
         
 //        if(!Alchemy.canvas.swatch.isEmpty()){
 //            swatchColorButton.refresh();
@@ -1312,6 +1329,9 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
      */
     @Override
     void toggleToolBar( int y, boolean startTimer) {
+        if (AlcTheme.isDocked()) {
+            return;   // Alchemy 2.0: docked toolbar never hides
+        }
         if (y < 10) {
             // Show the toolbar
             setToolBarVisible(true);
@@ -1345,10 +1365,14 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     /** Set the visibility of the UI Toolbar */
     @Override
     void setToolBarVisible( boolean visible) {
+        if (!visible && AlcTheme.isDocked()) {
+            return;   // Alchemy 2.0: docked toolbar never hides
+        }
         if (visible != toolBarVisible) {
             this.setVisible(visible);
             toolBarVisible = visible;
-            Alchemy.canvas.setEvents(!visible);
+            // a docked toolbar sits above the canvas, so drawing stays on
+            Alchemy.canvas.setEvents(!visible || AlcTheme.isDocked());
             if (!visible) {
                 // Be sure to set the cursor back to the cross hair
                 Alchemy.canvas.restoreCursor();

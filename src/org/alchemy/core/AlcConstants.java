@@ -155,17 +155,17 @@ public interface AlcConstants {
     // INTERFACE COLORS
     //////////////////////////////////////////////////////////////
     /** UI background color */
-    static final Color COLOR_UI_BG = new Color(225, 225, 225);
+    static final Color COLOR_UI_BG = AlcTheme.pick(new Color(225, 225, 225), AlcTheme.PANEL);
     /** UI gradient background start color */
-    static final Color COLOR_UI_START = new Color(235, 235, 235, 240);
+    static final Color COLOR_UI_START = AlcTheme.pick(new Color(235, 235, 235, 240), new Color(44, 44, 50, 250));
     /** UI gradient background end color */
-    static final Color COLOR_UI_END = new Color(215, 215, 215, 240);
+    static final Color COLOR_UI_END = AlcTheme.pick(new Color(215, 215, 215, 240), new Color(34, 34, 39, 250));
     /** UI line color */
-    static final Color COLOR_UI_LINE = new Color(140, 140, 140);
+    static final Color COLOR_UI_LINE = AlcTheme.pick(new Color(140, 140, 140), AlcTheme.LINE);
     /** UI line alpha color - 50% Alpha for soft corners */
-    static final Color COLOR_UI_LINE_ALPHA = new Color(140, 140, 140, 128);
+    static final Color COLOR_UI_LINE_ALPHA = AlcTheme.pick(new Color(140, 140, 140, 128), new Color(64, 64, 72, 128));
     /** UI highlight color */
-    static final Color COLOR_UI_HIGHLIGHT = new Color(231, 231, 231);
+    static final Color COLOR_UI_HIGHLIGHT = AlcTheme.pick(new Color(231, 231, 231), AlcTheme.PANEL_2);
     /** UI box color - used for the CheckBox Boxes */
-    static final Color COLOR_UI_BOX = new Color(190, 190, 190);
+    static final Color COLOR_UI_BOX = AlcTheme.pick(new Color(190, 190, 190), new Color(80, 80, 90));
 }

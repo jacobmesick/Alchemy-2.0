@@ -251,7 +251,10 @@ public class Alchemy implements AlcConstants {
 //                if(PLATFORM == WINDOWS){
 //                    System.setProperty("sun.java2d.noddraw", "true");
 //                }
-                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+                // Alchemy 2.0: dark theme with a purple accent (View > Dark Theme), else the system look
+                if (!AlcTheme.installLookAndFeel()) {
+                    UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+                }
             }
 
         // Custom repaint class to manage transparency and redraw better

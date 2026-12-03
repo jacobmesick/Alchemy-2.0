@@ -135,6 +135,9 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
 
         // LAYERED PANE
         JLayeredPane layeredPane = new JLayeredPane();
+        // Alchemy 2.0: dark backdrop behind the docked toolbar / canvas
+        layeredPane.setOpaque(true);
+        layeredPane.setBackground(AlcTheme.pick(new java.awt.Color(225, 225, 225), AlcTheme.BG));
         // Add the UI on top of the canvas
         layeredPane.add(Alchemy.canvas, new Integer(1));
         layeredPane.add(Alchemy.toolBar, new Integer(2));
