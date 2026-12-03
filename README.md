@@ -1,3 +1,5 @@
+![Kinseam](docs/logo/kinseam-banner.png)
+
 # Kinseam
 
 *A live drawing instrument, mended from Alchemy.*
@@ -11,7 +13,8 @@ from the original authors.
 
 **The name:** in *kintsugi*, broken pottery is mended with gold, so the repairs become the most
 beautiful part. Alchemy chased gold too. Kinseam is an old instrument rebuilt plank by plank,
-its new seams left showing in gold. (Earlier builds of this fork were called "Alchemy 2.0".)
+its new seams left showing in gold. The logo is a K picked out in gold from the seams of a
+crackle-glazed celadon tile ([logo files](docs/logo)). (Earlier builds of this fork were called "Alchemy 2.0".)
 
 ## What Kinseam adds to Alchemy
 

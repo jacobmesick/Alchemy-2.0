@@ -440,23 +440,16 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
      *  This method should only be called after pack() or show() has been called for the Frame. 
      */
     private void setFrameIconImage() {
-        java.awt.Insets insets = this.getInsets();
-        int titleBarHeight = insets.top;
-        if (titleBarHeight == 32) {
-            //It's 'Windows Classic Style with Large Fonts', so use a 26 x 26 image  
-            Image titleIcon26 = AlcUtil.getImage("alchemy-logo26.png");
-            if (titleIcon26 != null) {
-                this.setIconImage(titleIcon26);
+        // Kinseam icon in every size; the OS picks the best one for title bar, taskbar and Alt-Tab
+        java.util.List<Image> icons = new java.util.ArrayList<Image>();
+        for (int size : new int[]{16, 20, 24, 26, 32, 48, 64, 128, 256}) {
+            Image icon = AlcUtil.getImage("kinseam-icon-" + size + ".png");
+            if (icon != null) {
+                icons.add(icon);
             }
-        } else {
-            // Use the default 20 x 20 image - Looks fine on all other Windows Styles & Font Sizes 
-            // (except 'Windows Classic Style with Extra Large Fonts' where image is slightly distorted. 
-            // Have to live with that as cannot differentiate between 'Windows XP Style with Normal Fonts' appearance 
-            // and 'Windows Classic Style with Extra Large Fonts' appearance as they both have the same insets values)  
-            Image titleIcon20 = AlcUtil.getImage("alchemy-logo20.png");
-            if (titleIcon20 != null) {
-                this.setIconImage(titleIcon20);
-            }
+        }
+        if (!icons.isEmpty()) {
+            this.setIconImages(icons);
         }
     }
 

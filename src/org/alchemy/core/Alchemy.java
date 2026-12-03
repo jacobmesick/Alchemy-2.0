@@ -99,7 +99,7 @@ public class Alchemy implements AlcConstants {
     Alchemy() {
 
         if (OS == OS_MAC) {
-            Object appIcon = LookAndFeel.makeIcon(getClass(), "/org/alchemy/data/alchemy-logo64.png");
+            Object appIcon = LookAndFeel.makeIcon(getClass(), "/org/alchemy/data/kinseam-icon-64.png");
             UIManager.put("OptionPane.errorIcon", appIcon);
             UIManager.put("OptionPane.informationIcon", appIcon);
             UIManager.put("OptionPane.questionIcon", appIcon);
