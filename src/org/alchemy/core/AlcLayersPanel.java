@@ -96,6 +96,29 @@ final class AlcLayersPanel extends JDialog {
         fpsRow.add(fpsValue, BorderLayout.EAST);
         text.add(fpsRow);
         text.add(new JLabel("<html><small>Lower the cap (e.g. 30) to leave more of the computer for Resolume.</small></html>"));
+        // Alchemy 2.0: how many CPU cores draw the strokes
+        text.add(Box.createVerticalStrut(8));
+        final int maxCores = AlcParallel.maxCores();
+        final JLabel coresValue = new JLabel(AlcParallel.getCores() + " of " + maxCores);
+        final JSlider cores = new JSlider(1, Math.max(2, maxCores), AlcParallel.getCores());
+        cores.setEnabled(maxCores > 1);
+        cores.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                coresValue.setText(cores.getValue() + " of " + maxCores);
+                if (!cores.getValueIsAdjusting()) {
+                    AlcParallel.setCores(cores.getValue());
+                    Alchemy.canvas.redraw(true);
+                }
+            }
+        });
+        JPanel coresRow = new JPanel(new BorderLayout(8, 0));
+        coresRow.add(new JLabel("CPU cores for drawing"), BorderLayout.WEST);
+        coresRow.add(cores, BorderLayout.CENTER);
+        coresRow.add(coresValue, BorderLayout.EAST);
+        text.add(coresRow);
+        text.add(new JLabel("<html><small>More cores draw many strokes faster. Leave a few free for Resolume,<br>"
+                + "OBS or Blender (default: half of this computer's cores, at most 8).</small></html>"));
         for (java.awt.Component c : text.getComponents()) {
             if (c instanceof javax.swing.JComponent) {
                 ((javax.swing.JComponent) c).setAlignmentX(LEFT_ALIGNMENT);
@@ -135,8 +158,8 @@ final class AlcLayersPanel extends JDialog {
         float r = AlcPerf.getRendersPerSecond(), ms = AlcPerf.getMsPerRender();
         int shapes = Alchemy.canvas.shapes.size(), cachedN = Math.min(shapes, Alchemy.canvas.getCachedCount());
         String load = ms * r < 250 ? "light" : ms * r < 500 ? "moderate" : "heavy";
-        perf.setText(String.format("Live drawing: %.0f frames/s, %.1f ms each (%s load) - %d shapes, %d cached",
-                r, ms, load, shapes, cachedN));
+        perf.setText(String.format("Live drawing: %.0f frames/s, %.1f ms each (%s load) - %d shapes, %d cached, %d cores",
+                r, ms, load, shapes, cachedN, AlcParallel.getCores()));
     }
 
     void open() {

@@ -552,6 +552,12 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param color The color
      */
     public void setColor(Color color) {
+        // Alchemy 2.0: skip no-op updates, so unchanged strokes stay in the render cache
+        // (and no new Color is allocated every animation step)
+        if (this.color != null && this.color.getAlpha() == alpha
+                && (this.color.getRGB() & 0xFFFFFF) == (color.getRGB() & 0xFFFFFF)) {
+            return;
+        }
         changes++;
         this.color = new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha);
     }
@@ -581,6 +587,9 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param alpha Alpha value
      */
     public void setAlpha(int alpha) {
+        if (alpha == this.alpha && (this.color == null || this.color.getAlpha() == alpha)) {
+            return;
+        }
         changes++;
         this.alpha = alpha;
         setColor(this.color);

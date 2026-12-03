@@ -49,6 +49,8 @@ public class GradientTrail extends AlcModule implements AlcConstants {
         final List<AlcShape> shapes;
         final int[] baseAlpha;
         float age = 0;
+        /** last colour and fade applied, so unchanged strokes are left alone */
+        int lastRgb = -1, lastFade = -1;
 
         Stroke(List<AlcShape> shapes) {
             this.shapes = shapes;
@@ -311,6 +313,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
         // Shapes that still exist on the canvas (undo or clear may have removed some)
         IdentityHashMap<AlcShape, Boolean> onCanvas = AlcStrokeRecorder.onCanvas();
         List<AlcShape> remove = new ArrayList<AlcShape>();
+        boolean changed = false;
         Iterator<Stroke> it = trail.iterator();
         while (it.hasNext()) {
             Stroke st = it.next();
@@ -323,6 +326,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
             }
             if (!present) {
                 it.remove();
+                changed = true;
                 continue;
             }
             if (st.age >= trailLength) {
@@ -333,6 +337,14 @@ public class GradientTrail extends AlcModule implements AlcConstants {
             float t = trailLength > 1 ? Math.min(1f, st.age / (trailLength - 1)) : 1f;
             Color c = blend(t);
             float fade = fadeLength > 0 ? Math.min(1f, (trailLength - st.age) / fadeLength) : 1f;
+            // Alchemy 2.0: only touch strokes whose look actually changes this step
+            int fadeKey = Math.round(fade * 255);
+            if (c.getRGB() == st.lastRgb && fadeKey == st.lastFade) {
+                continue;
+            }
+            st.lastRgb = c.getRGB();
+            st.lastFade = fadeKey;
+            changed = true;
             for (int i = 0; i < st.shapes.size(); i++) {
                 AlcShape s = st.shapes.get(i);
                 s.setAlpha(Math.max(0, Math.min(255, Math.round(st.baseAlpha[i] * fade))));
@@ -340,6 +352,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
             }
         }
         if (!remove.isEmpty()) {
+            changed = true;
             IdentityHashMap<AlcShape, Boolean> gone = new IdentityHashMap<AlcShape, Boolean>();
             for (AlcShape s : remove) {
                 gone.put(s, Boolean.TRUE);
@@ -351,7 +364,9 @@ public class GradientTrail extends AlcModule implements AlcConstants {
                 }
             }
         }
-        canvas.requestRedraw();   // rebuild Alchemy's cached image with the new colours
+        if (changed) {
+            canvas.requestRedraw();   // rebuild Alchemy's cached image with the new colours
+        }
     }
 
     private Color blend(float t) {

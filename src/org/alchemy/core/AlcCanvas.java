@@ -385,6 +385,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             if (!useBase) {
                 // someone outside the frame clock may have changed shapes in place: start the cache again
                 baseCount = 0;
+                dropRunLayers();
             }
         }
         applyAffects();
@@ -1570,17 +1571,114 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** Number of strokes currently served from the cache (for the performance readout) */
     int getCachedCount() {
-        return baseCount;
+        int c = baseCount;
+        for (RunLayer rl : runLayers) {
+            c += rl.members.length;
+        }
+        return c;
     }
 
-    /** Render a frame: blit the cached strokes, draw only the ones above them that are still changing. */
+    // ---------------------------------------------- Alchemy 2.0 cached runs
+    /** A run of settled strokes above a changing one, drawn once into a cropped picture */
+    private static final class RunLayer {
+
+        AlcShape[] members;
+        int[] changes;
+        AlcParallel.Sprite sprite;
+        int usedFrame;
+    }
+    private final ArrayList<RunLayer> runLayers = new ArrayList<RunLayer>();
+    /** at most this many cached runs above the base (each is cropped to its strokes) */
+    private static final int MAX_RUN_LAYERS = 6;
+    /** shorter runs are cheaper to just draw */
+    private static final int MIN_RUN = 3;
+    /** cap on cached-run memory, in pixels (about two 1080p frames) */
+    private static final long MAX_RUN_PIXELS = 1920L * 1080L * 2;
+    private int frameNo = 0;
+    private final ArrayList<Object> frameItems = new ArrayList<Object>(256);
+
+    private void dropRunLayers() {
+        runLayers.clear();
+    }
+
+    private boolean isStable(AlcShape sh) {
+        int[] st = stability.get(sh);
+        return st != null && st[1] >= STABLE_FRAMES;
+    }
+
+    /** Find (or build) the cached picture for shapes[i..j), or null to draw them directly */
+    private AlcParallel.Sprite runSprite(int i, int j, int w, int h) {
+        int len = j - i;
+        for (RunLayer rl : runLayers) {
+            if (rl.members.length != len) {
+                continue;
+            }
+            boolean same = true;
+            for (int k = 0; k < len && same; k++) {
+                AlcShape sh = shapes.get(i + k);
+                same = rl.members[k] == sh && rl.changes[k] == sh.changes;
+            }
+            if (same) {
+                rl.usedFrame = frameNo;
+                return rl.sprite;
+            }
+        }
+        // build a new one, cropped to the strokes' bounds
+        java.awt.geom.Rectangle2D u = null;
+        for (int k = i; k < j; k++) {
+            AlcShape sh = shapes.get(k);
+            java.awt.geom.Rectangle2D b = sh.path.getBounds2D();
+            double pad = (sh.style == STYLE_STROKE ? sh.lineWidth : 0) + 2;
+            b = new java.awt.geom.Rectangle2D.Double(b.getX() - pad, b.getY() - pad, b.getWidth() + 2 * pad, b.getHeight() + 2 * pad);
+            u = u == null ? b : u.createUnion(b);
+        }
+        java.awt.Rectangle r = u.getBounds().intersection(new java.awt.Rectangle(0, 0, w, h));
+        if (r.isEmpty()) {
+            return null;
+        }
+        // free layers nobody used this frame, then check the budget
+        long used = 0;
+        java.util.Iterator<RunLayer> it = runLayers.iterator();
+        while (it.hasNext()) {
+            RunLayer rl = it.next();
+            if (rl.usedFrame < frameNo - 1) {
+                it.remove();
+            } else {
+                used += (long) rl.sprite.image.getWidth() * rl.sprite.image.getHeight();
+            }
+        }
+        if (runLayers.size() >= MAX_RUN_LAYERS || used + (long) r.width * r.height > MAX_RUN_PIXELS) {
+            return null;
+        }
+        BufferedImage img = new BufferedImage(r.width, r.height, BufferedImage.TYPE_INT_ARGB_PRE);
+        AlcParallel.paint(img, shapes.subList(i, j), smoothing, -r.x, -r.y);
+        RunLayer rl = new RunLayer();
+        rl.members = new AlcShape[len];
+        rl.changes = new int[len];
+        for (int k = 0; k < len; k++) {
+            rl.members[k] = shapes.get(i + k);
+            rl.changes[k] = rl.members[k].changes;
+        }
+        rl.sprite = new AlcParallel.Sprite(img, r.x, r.y);
+        rl.usedFrame = frameNo;
+        runLayers.add(rl);
+        return rl.sprite;
+    }
+
+    /**
+     * Render a frame: blit the cached base, then the strokes above it. Strokes that have
+     * settled are kept in cached pictures even when a stroke below them is still changing
+     * (e.g. Gradient Trail fading its oldest layers), and everything is drawn on several cores.
+     */
     private void renderWithBase(Graphics2D g2, java.awt.image.BufferedImage buff, boolean transparent) {
+        frameNo++;
         int w = buff.getWidth(), h = buff.getHeight();
         int n = shapes.size();
         if (baseImage == null || baseImage.getWidth() != w || baseImage.getHeight() != h || baseImageTransparent != transparent) {
             baseCount = 0;
             baseImage = gc.createCompatibleImage(w, h, transparent ? Transparency.TRANSLUCENT : Transparency.OPAQUE);
             baseImageTransparent = transparent;
+            dropRunLayers();
         }
         // 1. how much of the cache is still right
         int m = 0;
@@ -1608,10 +1706,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             }
         }
         int t = m;
-        while (t < n && stability.get(shapes.get(t))[1] >= STABLE_FRAMES) {
+        while (t < n && isStable(shapes.get(t))) {
             t++;
         }
-        // 3. bring the cache up to date
+        // 3. bring the base up to date
         vectorCanvas.transparent = transparent;
         try {
             if (m < baseCount || baseCount == 0) {
@@ -1622,14 +1720,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                     bg.setComposite(java.awt.AlphaComposite.SrcOver);
                 }
                 vectorCanvas.paintBackground(bg);
-                vectorCanvas.paintShapes(bg, shapes, 0, t, null);
                 bg.dispose();
+                AlcParallel.paint(baseImage, shapes.subList(0, t), smoothing, 0, 0);
                 baseCount = t;
             } else if (t > baseCount) {
-                Graphics2D bg = baseImage.createGraphics();
-                quality(bg);
-                vectorCanvas.paintShapes(bg, shapes, baseCount, t, null);
-                bg.dispose();
+                AlcParallel.paint(baseImage, shapes.subList(baseCount, t), smoothing, 0, 0);
                 baseCount = t;
             }
             if (baseShapes.length < baseCount) {
@@ -1640,12 +1735,52 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 baseShapes[i] = shapes.get(i);
                 baseChanges[i] = shapes.get(i).changes;
             }
-            // 4. the frame: cached strokes + the live ones on top. The stroke being drawn
-            //    (create / affect lists) and guides are painted on top at screen time / by Spout,
-            //    so they are not baked in here (that used to draw them twice).
+            // 4. the frame: base + (cached runs of settled strokes | changing strokes), in order.
+            //    The stroke being drawn (create / affect lists) and guides are painted on top at
+            //    screen time / by Spout, so they are not baked in here.
             g2.drawImage(baseImage, 0, 0, null);
-            quality(g2);
-            vectorCanvas.paintShapes(g2, shapes, baseCount, n, null);
+            ArrayList<Object> items = frameItems;
+            items.clear();
+            int i = baseCount;
+            while (i < n) {
+                AlcShape sh = shapes.get(i);
+                if (isStable(sh)) {
+                    int j = i + 1;
+                    while (j < n && isStable(shapes.get(j))) {
+                        j++;
+                    }
+                    AlcParallel.Sprite sp = j - i >= MIN_RUN ? runSprite(i, j, w, h) : null;
+                    if (sp != null) {
+                        items.add(sp);
+                    } else {
+                        for (int k = i; k < j; k++) {
+                            items.add(shapes.get(k));
+                        }
+                    }
+                    i = j;
+                } else {
+                    items.add(sh);
+                    i++;
+                }
+            }
+            AlcParallel.paint(buff, items, smoothing, 0, 0);
+            items.clear();
+        } finally {
+            vectorCanvas.transparent = false;
+        }
+    }
+
+    /** A full render outside the frame clock, on several cores (no caches involved) */
+    private void renderFullParallel(Graphics2D g2, BufferedImage buff, boolean transparent) {
+        vectorCanvas.transparent = transparent;
+        try {
+            vectorCanvas.paintBackground(g2);
+            ArrayList<Object> items = new ArrayList<Object>(shapes.size() + 16);
+            for (int j = 0; j < fullShapeList.length; j++) {
+                items.addAll(fullShapeList[j]);
+            }
+            AlcParallel.paint(buff, items, smoothing, 0, 0);
+            vectorCanvas.paintGuides(g2);
         } finally {
             vectorCanvas.transparent = false;
         }
@@ -1736,6 +1871,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
         if (useBase && scale == 1 && reuseBuffers && vectorMode && !drawUnder) {
             renderWithBase(g2, buffImage, transparent);
+        } else if (scale == 1 && vectorMode && !drawUnder && Alchemy.session.pdfReadPage == null
+                && AlcParallel.getCores() > 1) {
+            renderFullParallel(g2, buffImage, transparent);
         } else if (transparent) {
             vectorCanvas.transparent = true;
             vectorCanvas.paintComponent(g2);
