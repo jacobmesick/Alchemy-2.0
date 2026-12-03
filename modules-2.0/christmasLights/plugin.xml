@@ -1,0 +1,24 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+
+<plugin id="org.alchemy.create.christmasLights" version="1.0.0">
+
+    <requires>
+        <import plugin-id="org.alchemy.core"/>
+    </requires>
+
+    <runtime>
+        <library id="christmasLights" path="/" type="code">
+            <export prefix="*" />
+        </library>
+        <library type="resources" path="data/" id="data" />
+    </runtime>
+
+    <extension plugin-id="org.alchemy.core" point-id="Create" id="christmasLightsCreate">
+        <parameter id="class" value="org.alchemy.create.ChristmasLights"/>
+        <parameter id="name" value="Christmas Lights"/>
+        <parameter id="description" value="A string of Christmas lights along the stroke that blinks to the music" />
+        <parameter id="icon" value="icon.png" />
+    </extension>
+
+</plugin>
