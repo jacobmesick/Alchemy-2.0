@@ -7,6 +7,10 @@
  * Optional Live mode keeps ageing the trail over time (in steps per minute,
  * so it can follow the BPM of the set).
  *
+ * Audio (Alchemy 2.0): Beat steps the trail on every beat, Pulse flashes the
+ * newest strokes on kicks, Shift drifts the colours with the music's energy,
+ * and Swell stretches the stroke you are drawing with the bass.
+ *
  * Alchemy is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
@@ -43,6 +47,15 @@ public class GradientTrail extends AlcModule implements AlcConstants {
     private int rate = 120;             // live ageing, steps per minute (= BPM for one step per beat)
     private int multiplier = 15;        // Speed Shapes stretch
     private boolean freeform = true;
+    // ---- Audio
+    private boolean beatStep = false;   // age one step on every beat
+    private int pulse = 0;              // 0-100: kicks flash the newest strokes
+    private int shift = 0;              // 0-100: colours drift with the music
+    private int swell = 0;              // 0-100: bass stretches the stroke being drawn
+    private Timer audioTimer;
+    private int lastBeat, lastKick;
+    private float flash = 0f;           // 1 on a kick, decays
+    private float hueDrift = 0f;        // turns of the colour wheel
 
     // ---- State
     private static class Stroke {
@@ -88,6 +101,13 @@ public class GradientTrail extends AlcModule implements AlcConstants {
         if (live) {
             startLive();
         }
+        audioTimer = new Timer(33, new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                audioTick();
+            }
+        });
+        updateAudio();
     }
 
     @Override
@@ -96,6 +116,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
         if (live) {
             startLive();
         }
+        updateAudio();
     }
 
     @Override
@@ -103,6 +124,9 @@ public class GradientTrail extends AlcModule implements AlcConstants {
         // The trail freezes where it is while another brush is in use
         if (liveTimer != null) {
             liveTimer.stop();
+        }
+        if (audioTimer != null) {
+            audioTimer.stop();
         }
     }
 
@@ -230,6 +254,108 @@ public class GradientTrail extends AlcModule implements AlcConstants {
             }
         });
         subToolBarSection.add(lineStyleButton);
+
+        // ---- Audio
+        final AlcSubToggleButton beatButton = new AlcSubToggleButton("Beat", null);
+        beatButton.setToolTipText("Age the trail one step on every beat the Audio input hears");
+        beatButton.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                beatStep = beatButton.isSelected();
+                updateAudio();
+            }
+        });
+        subToolBarSection.add(beatButton);
+
+        final AlcSubSlider pulseSlider = new AlcSubSlider("Pulse", 0, 100, pulse);
+        pulseSlider.setToolTipText("Kick drums flash the newest strokes bright and solid");
+        pulseSlider.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                pulse = pulseSlider.getValue();
+                updateAudio();
+            }
+        });
+        subToolBarSection.add(pulseSlider);
+
+        final AlcSubSlider shiftSlider = new AlcSubSlider("Shift", 0, 100, shift);
+        shiftSlider.setToolTipText("The gradient drifts round the colour wheel, faster when the music is loud");
+        shiftSlider.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                shift = shiftSlider.getValue();
+                updateAudio();
+            }
+        });
+        subToolBarSection.add(shiftSlider);
+
+        final AlcSubSlider swellSlider = new AlcSubSlider("Swell", 0, 100, swell);
+        swellSlider.setToolTipText("The bass stretches the stroke you are drawing");
+        swellSlider.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                swell = swellSlider.getValue();
+                updateAudio();
+            }
+        });
+        subToolBarSection.add(swellSlider);
+    }
+
+    /** Start or stop listening, depending on which audio controls are on */
+    private void updateAudio() {
+        if (audioTimer == null) {
+            return;
+        }
+        boolean on = beatStep || pulse > 0 || shift > 0 || swell > 0;
+        if (on) {
+            audio.use();
+            if (!audioTimer.isRunning()) {
+                lastBeat = audio.getBeatCount();
+                lastKick = audio.getKickCount();
+                audioTimer.start();
+            }
+        } else {
+            audioTimer.stop();
+            if (flash != 0f) {
+                flash = 0f;
+                restyle();
+            }
+        }
+    }
+
+    private void audioTick() {
+        boolean changed = false;
+        int beats = audio.getBeatCount();
+        int newBeats = beats - lastBeat;
+        lastBeat = beats;
+        if (beatStep && newBeats > 0 && !trail.isEmpty()) {
+            for (Stroke st : trail) {
+                st.age += Math.min(4, newBeats);
+            }
+            changed = true;
+        }
+        int kicks = audio.getKickCount();
+        if (pulse > 0) {
+            if (kicks != lastKick) {
+                flash = 1f;
+                changed = true;
+            } else if (flash > 0.01f) {
+                flash *= 0.82f;
+                changed = true;
+            } else if (flash != 0f) {
+                flash = 0f;
+                changed = true;
+            }
+        }
+        lastKick = kicks;
+        if (shift > 0) {
+            float speed = shift / 100f * (0.0015f + 0.03f * audio.getLevel());
+            hueDrift = (hueDrift + speed) % 1f;
+            changed = true;
+        }
+        if (changed && !trail.isEmpty()) {
+            restyle();
+        }
     }
 
     private static Color opaque(Color c) {
@@ -254,6 +380,9 @@ public class GradientTrail extends AlcModule implements AlcConstants {
             Point p = e.getPoint();
             int speed = (Math.abs(p.x - oldP.x) + Math.abs(p.y - oldP.y)) / 2;
             double d = speed * multiplier;
+            if (swell > 0) {
+                d *= 1 + 3 * swell / 100f * audio.getBass();
+            }
             double angle = Math.atan2(p.y - oldP.y, p.x - oldP.x);
             Point pt = new Point((int) (p.x + d * Math.cos(angle)), (int) (p.y + d * Math.sin(angle)));
             if (freeform) {
@@ -332,10 +461,23 @@ public class GradientTrail extends AlcModule implements AlcConstants {
             }
             float t = trailLength > 1 ? Math.min(1f, st.age / (trailLength - 1)) : 1f;
             Color c = blend(t);
+            if (shift > 0 && hueDrift != 0f) {
+                c = rotate(c, hueDrift);
+            }
             float fade = fadeLength > 0 ? Math.min(1f, (trailLength - st.age) / fadeLength) : 1f;
+            // Pulse: the newest strokes flash brightest, older ones less
+            float f = pulse > 0 ? flash * pulse / 100f * Math.max(0f, 1f - st.age / Math.max(3f, trailLength * 0.5f)) : 0f;
+            if (f > 0) {
+                c = new Color(
+                        Math.round(c.getRed() + (255 - c.getRed()) * f * 0.6f),
+                        Math.round(c.getGreen() + (255 - c.getGreen()) * f * 0.6f),
+                        Math.round(c.getBlue() + (255 - c.getBlue()) * f * 0.6f));
+            }
             for (int i = 0; i < st.shapes.size(); i++) {
                 AlcShape s = st.shapes.get(i);
-                s.setAlpha(Math.max(0, Math.min(255, Math.round(st.baseAlpha[i] * fade))));
+                float a = st.baseAlpha[i] * fade;
+                a += (255 - a) * f;
+                s.setAlpha(Math.max(0, Math.min(255, Math.round(a))));
                 s.setColor(c);
             }
         }
@@ -352,6 +494,12 @@ public class GradientTrail extends AlcModule implements AlcConstants {
             }
         }
         canvas.requestRedraw();   // rebuild Alchemy's cached image with the new colours
+    }
+
+    private static Color rotate(Color c, float turns) {
+        float[] hsb = Color.RGBtoHSB(c.getRed(), c.getGreen(), c.getBlue(), null);
+        float h = hsb[0] + turns;
+        return Color.getHSBColor(h - (float) Math.floor(h), hsb[1], hsb[2]);
     }
 
     private Color blend(float t) {
