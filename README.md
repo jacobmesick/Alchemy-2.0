@@ -33,6 +33,8 @@ crackle-glazed celadon tile ([logo files](docs/logo)). (Earlier builds of this f
   - **Circuit Trace**: loose drawing becomes straight horizontal, vertical and 45° runs with crisp corners,
     like circuit boards and subway maps; pressure sets thickness, parallel "bus" lines, end pads, an optional grid,
     random 45° doglegs and tiny part-like rectangles, and traces that pulse with the bass and shake on the beat
+- **Celadon theme**: the interface uses the logo's colours (dark lacquer, celadon green, gold for anything
+  switched on). Settings > Theme switches back to Alchemy's classic grey (applies on restart).
 - Toolbar rework: *Clear* moved to the right edge, away from the other tools.
 - Fix: startup no longer fails when no Affect modules are installed.
 

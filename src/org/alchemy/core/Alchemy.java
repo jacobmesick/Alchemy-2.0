@@ -251,7 +251,9 @@ public class Alchemy implements AlcConstants {
 //                if(PLATFORM == WINDOWS){
 //                    System.setProperty("sun.java2d.noddraw", "true");
 //                }
-                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+                if (!AlcTheme.installLookAndFeel()) {
+                    UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+                }
             }
 
         // Custom repaint class to manage transparency and redraw better

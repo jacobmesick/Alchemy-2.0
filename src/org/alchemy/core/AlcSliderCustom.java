@@ -45,7 +45,7 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
     /** Size of one step */
     private float step;
     private float scale;
-    private Color line = Color.GRAY;
+    private Color line = AlcTheme.textDim();
     /** The ChangeEvent that is passed to all listeners of this slider. */
     protected transient ChangeEvent changeEvent;
     private AlcNumberDialog dialog;
@@ -91,7 +91,7 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
             g2.setColor(COLOR_UI_START);
             g2.fillRect(1, 1, width - 2, height - 2);
         }
-        g2.setColor(Color.LIGHT_GRAY);
+        g2.setColor(AlcTheme.CELADON ? AlcTheme.CELADON_GREEN : Color.LIGHT_GRAY);
         if (borderPainting) {
             if (fillPainting) {
                 g2.fillRect(1, 1, displayValue, height - 2);
@@ -223,12 +223,12 @@ public class AlcSliderCustom extends JComponent implements MouseListener, MouseM
     }
 
     public void mouseEntered(MouseEvent e) {
-        line = Color.BLACK;
+        line = AlcTheme.accent();
         this.repaint();
     }
 
     public void mouseExited(MouseEvent e) {
-        line = Color.GRAY;
+        line = AlcTheme.textDim();
         this.repaint();
     }
 

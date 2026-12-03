@@ -708,6 +708,29 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
             settingsMenu.add(optionsItem);
         }
 
+        // Kinseam: interface theme (applies on restart)
+        settingsMenu.add(new JSeparator());
+        AlcMenu themeMenu = new AlcMenu("Theme");
+        javax.swing.ButtonGroup themeGroup = new javax.swing.ButtonGroup();
+        String[][] themes = {{"celadon", "Celadon (Kinseam colours)"}, {"classic", "Classic (Alchemy grey)"}};
+        for (final String[] t : themes) {
+            javax.swing.JRadioButtonMenuItem item = new javax.swing.JRadioButtonMenuItem(t[1]);
+            item.setSelected(t[0].equals(AlcTheme.chosen()));
+            item.addActionListener(new java.awt.event.ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    if (!t[0].equals(AlcTheme.chosen())) {
+                        AlcTheme.choose(t[0]);
+                        javax.swing.JOptionPane.showMessageDialog(Alchemy.window,
+                                "The new theme will be used the next time Kinseam starts.",
+                                "Theme", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                    }
+                }
+            });
+            themeGroup.add(item);
+            themeMenu.add(item);
+        }
+        settingsMenu.add(themeMenu);
 
         this.add(settingsMenu);
 

@@ -206,6 +206,9 @@ public class AlcUtil implements AlcConstants {
             ImageIcon icon = new ImageIcon(imgUrl);
             // Check the icon actually exists - bit of a hack!
             if (icon.getIconWidth() > 0) {
+                if (AlcTheme.CELADON) {
+                    return new ImageIcon(AlcTheme.tint(icon.getImage(), imgUrl.getPath()));
+                }
                 return icon;
             }
         }
@@ -238,7 +241,7 @@ public class AlcUtil implements AlcConstants {
             ImageIcon icon = new ImageIcon(imgUrl);
             // Check the icon actually exists - bit of a hack!
             if (icon.getIconWidth() > 0) {
-                return icon.getImage();
+                return AlcTheme.tint(icon.getImage(), imgUrl.getPath());
             }
         }
         //System.err.println("Couldn't find file: " + resourceUrl.toString());

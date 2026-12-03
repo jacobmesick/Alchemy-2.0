@@ -155,17 +155,17 @@ public interface AlcConstants {
     // INTERFACE COLORS
     //////////////////////////////////////////////////////////////
     /** UI background color */
-    static final Color COLOR_UI_BG = new Color(225, 225, 225);
+    static final Color COLOR_UI_BG = AlcTheme.bg();
     /** UI gradient background start color */
-    static final Color COLOR_UI_START = new Color(235, 235, 235, 240);
+    static final Color COLOR_UI_START = AlcTheme.start();
     /** UI gradient background end color */
-    static final Color COLOR_UI_END = new Color(215, 215, 215, 240);
+    static final Color COLOR_UI_END = AlcTheme.end();
     /** UI line color */
-    static final Color COLOR_UI_LINE = new Color(140, 140, 140);
+    static final Color COLOR_UI_LINE = AlcTheme.line();
     /** UI line alpha color - 50% Alpha for soft corners */
-    static final Color COLOR_UI_LINE_ALPHA = new Color(140, 140, 140, 128);
+    static final Color COLOR_UI_LINE_ALPHA = AlcTheme.lineAlpha();
     /** UI highlight color */
-    static final Color COLOR_UI_HIGHLIGHT = new Color(231, 231, 231);
+    static final Color COLOR_UI_HIGHLIGHT = AlcTheme.highlight();
     /** UI box color - used for the CheckBox Boxes */
-    static final Color COLOR_UI_BOX = new Color(190, 190, 190);
+    static final Color COLOR_UI_BOX = AlcTheme.box();
 }

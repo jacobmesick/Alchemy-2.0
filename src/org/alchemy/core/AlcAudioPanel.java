@@ -236,18 +236,18 @@ class AlcAudioPanel extends JDialog {
             String[] shortNames = {"Sub", "Bass", "LoMid", "Mid", "HiMid", "Pres", "Brill", "Air"};
             for (int i = 0; i < bands; i++) {
                 int x = i * bw;
-                g.setColor(new Color(228, 228, 228));
+                g.setColor(AlcTheme.CELADON ? AlcTheme.field() : new Color(228, 228, 228));
                 g.fillRoundRect(x + 2, top, bw - 4, h, 5, 5);
                 int vh = Math.round(h * audio.getBand(i));
-                g.setColor(i < 2 ? new Color(60, 60, 60) : new Color(125, 125, 125));
+                g.setColor(AlcTheme.CELADON ? (i < 2 ? AlcTheme.GOLD : AlcTheme.CRACKLE) : (i < 2 ? new Color(60, 60, 60) : new Color(125, 125, 125)));
                 g.fillRoundRect(x + 2, top + h - vh, bw - 4, vh, 5, 5);
-                g.setColor(Color.DARK_GRAY);
+                g.setColor(AlcTheme.CELADON ? AlcTheme.MUTED : Color.DARK_GRAY);
                 g.drawString(shortNames[i], x + 3, top + h + 12);
             }
             // overall level as a thin bar along the bottom
-            g.setColor(new Color(228, 228, 228));
+            g.setColor(AlcTheme.CELADON ? AlcTheme.field() : new Color(228, 228, 228));
             g.fillRect(2, top + h + 16, areaW - 4, 4);
-            g.setColor(new Color(90, 90, 90));
+            g.setColor(AlcTheme.CELADON ? AlcTheme.GOLD : new Color(90, 90, 90));
             g.fillRect(2, top + h + 16, Math.round((areaW - 4) * audio.getLevel()), 4);
             // hit lights
             String[] labels = {"KICK", "SNARE", "HAT"};
@@ -255,9 +255,9 @@ class AlcAudioPanel extends JDialog {
             for (int i = 0; i < 3; i++) {
                 boolean on = t < flashUntil[i];
                 int y = top + i * 27;
-                g.setColor(on ? new Color(40, 40, 40) : new Color(222, 222, 222));
+                g.setColor(AlcTheme.CELADON ? (on ? AlcTheme.GOLD : AlcTheme.field()) : (on ? new Color(40, 40, 40) : new Color(222, 222, 222)));
                 g.fillRoundRect(areaW + 6, y, 52, 22, 10, 10);
-                g.setColor(on ? Color.WHITE : Color.GRAY);
+                g.setColor(AlcTheme.CELADON ? (on ? AlcTheme.LACQUER : AlcTheme.MUTED) : (on ? Color.WHITE : Color.GRAY));
                 g.setFont(getFont().deriveFont(Font.BOLD, 9f));
                 g.drawString(labels[i], areaW + 13, y + 15);
             }
