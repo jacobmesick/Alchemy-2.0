@@ -21,7 +21,8 @@ It is not an official release from the original authors.
   - **MIDI Brush**: brush size, jitter, hue, opacity and radial symmetry on MIDI knobs and faders (with MIDI learn)
   - **Flow Field**: particles trace a drifting noise field
   - **Circuit Trace**: loose drawing becomes straight horizontal, vertical and 45° runs with crisp corners,
-    like circuit boards and subway maps; pressure sets thickness, parallel "bus" lines, end pads and an optional grid
+    like circuit boards and subway maps; pressure sets thickness, parallel "bus" lines, end pads, an optional grid,
+    random 45° doglegs and tiny part-like rectangles, and traces that pulse with the bass and shake on the beat
 - Toolbar rework: *Clear* moved to the right edge, away from the other tools.
 - Fix: startup no longer fails when no Affect modules are installed.
 

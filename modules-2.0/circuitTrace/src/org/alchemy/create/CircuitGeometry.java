@@ -221,6 +221,131 @@ public class CircuitGeometry {
         return new double[]{-dy / l, dx / l};
     }
 
+    // ------------------------------------------------------------- variation
+
+    /** A polyline with a width and hard-press flag for each point / run */
+    public static final class Built {
+
+        public final List<Point2D.Double> pts = new ArrayList<Point2D.Double>();
+        public double[] w;
+        public boolean[] hard;
+    }
+
+    private static double[] unit(Point2D.Double a, Point2D.Double b) {
+        double dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy);
+        return l < 1e-9 ? new double[]{1, 0, 0} : new double[]{dx / l, dy / l, l};
+    }
+
+    /**
+     * Break long runs into segments with random 45 degree doglegs: the trace steps
+     * sideways on a diagonal, runs on, and steps back. Seeded per run, so the parts
+     * already drawn never change while the stroke grows.
+     * @param chance 0..1 how often a dogleg appears
+     */
+    public static Built jogs(List<Point2D.Double> pts, double[] runW, boolean[] hard, long seed, double chance, double sc) {
+        Built b = new Built();
+        List<Double> w = new ArrayList<Double>();
+        List<Boolean> h = new ArrayList<Boolean>();
+        b.pts.add(pts.get(0));
+        h.add(hard != null && hard.length > 0 && hard[0]);
+        for (int i = 0; i + 1 < pts.size(); i++) {
+            Point2D.Double a = pts.get(i), e = pts.get(i + 1);
+            double rw = runW[Math.min(i, runW.length - 1)];
+            double[] u = unit(a, e);
+            double len = u[2];
+            if (chance > 0 && len > sc * 5) {
+                java.util.Random r = new java.util.Random(seed * 7919L + i * 104729L);
+                double s = sc * (1 + r.nextDouble() * 4);
+                while (true) {
+                    double step = sc * (0.8 + r.nextDouble() * 1.6);       // sideways = along, so 45 degrees
+                    double plateau = sc * (1 + r.nextDouble() * 5);
+                    double gapAfter = sc * (2 + r.nextDouble() * 9);
+                    boolean take = r.nextDouble() < chance;
+                    double side = r.nextBoolean() ? 1 : -1;
+                    if (s + 2 * step + plateau > len - sc) {
+                        break;
+                    }
+                    if (take) {
+                        double nx = -u[1] * side, ny = u[0] * side;
+                        double x1 = a.x + u[0] * s, y1 = a.y + u[1] * s;
+                        double x2 = x1 + (u[0] + nx) * step, y2 = y1 + (u[1] + ny) * step;
+                        double x3 = x2 + u[0] * plateau, y3 = y2 + u[1] * plateau;
+                        double x4 = x3 + (u[0] - nx) * step, y4 = y3 + (u[1] - ny) * step;
+                        double[][] q = {{x1, y1}, {x2, y2}, {x3, y3}, {x4, y4}};
+                        for (double[] c : q) {
+                            w.add(rw);
+                            b.pts.add(new Point2D.Double(c[0], c[1]));
+                            h.add(false);
+                        }
+                        s += 2 * step + plateau;
+                    }
+                    s += gapAfter;
+                }
+            }
+            w.add(rw);
+            b.pts.add(e);
+            h.add(hard != null && i + 1 < hard.length && hard[i + 1]);
+        }
+        b.w = new double[Math.max(1, w.size())];
+        for (int i = 0; i < w.size(); i++) {
+            b.w[i] = w.get(i);
+        }
+        if (w.isEmpty()) {
+            b.w[0] = runW.length > 0 ? runW[0] : 4;
+        }
+        b.hard = new boolean[h.size()];
+        for (int i = 0; i < h.size(); i++) {
+            b.hard[i] = h.get(i);
+        }
+        return b;
+    }
+
+    /**
+     * Tiny rectangles along the trace - like surface-mount parts on a board: blocks
+     * sitting on the line, and now and then a pair of pads beside it.
+     * @param density roughly how many per 100 px of trace
+     */
+    public static void bits(GeneralPath gp, List<Point2D.Double> pts, double[] w, long seed, double density, double sc) {
+        if (density <= 0) {
+            return;
+        }
+        for (int i = 0; i + 1 < pts.size(); i++) {
+            Point2D.Double a = pts.get(i), e = pts.get(i + 1);
+            double[] u = unit(a, e);
+            double len = u[2];
+            double rw = w[Math.min(i, w.length - 1)];
+            java.util.Random r = new java.util.Random(seed * 6151L + i * 49157L);
+            double s = sc * 2 + r.nextDouble() * 100 / density;
+            while (true) {
+                double bl = sc * (1.2 + r.nextDouble() * 2.2);   // length along the trace
+                double bw = rw * (1.5 + r.nextDouble() * 1.4);   // across it
+                boolean pair = r.nextDouble() < 0.3;
+                double next = 30 / density + r.nextDouble() * 140 / density;
+                if (s + bl > len - sc * 2) {
+                    break;
+                }
+                double cx = a.x + u[0] * (s + bl / 2), cy = a.y + u[1] * (s + bl / 2);
+                if (pair) {
+                    // two small pads either side, like a capacitor
+                    double side = rw * 1.7, ps = rw * 0.9;
+                    rect(gp, cx - u[1] * side, cy + u[0] * side, u, ps, ps);
+                    rect(gp, cx + u[1] * side, cy - u[0] * side, u, ps, ps);
+                } else {
+                    rect(gp, cx, cy, u, bl, bw);
+                }
+                s += bl + next;
+            }
+        }
+    }
+
+    /** rectangle centred on cx,cy, length along u, width across it */
+    private static void rect(GeneralPath gp, double cx, double cy, double[] u, double length, double width) {
+        double lx = u[0] * length / 2, ly = u[1] * length / 2;
+        double wx = -u[1] * width / 2, wy = u[0] * width / 2;
+        poly(gp, new double[]{cx - lx + wx, cy - ly + wy, cx + lx + wx, cy + ly + wy,
+                    cx + lx - wx, cy + ly - wy, cx - lx - wx, cy - ly - wy});
+    }
+
     // ------------------------------------------------------------- outlines
 
     /**

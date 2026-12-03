@@ -5,7 +5,8 @@
  * 45 degrees, turning crisp corners where your hand changes direction - the look
  * of circuit boards and subway maps. Pen pressure (or mouse speed) sets the
  * thickness of each run, a hard press at a corner drops a pad, and Lines draws
- * parallel "bus" traces that turn together.
+ * parallel "bus" traces that turn together. Doglegs and tiny parts add variation,
+ * and finished traces can pulse with the bass and shake on the beat.
  *
  * Alchemy is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -22,7 +23,11 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.GeneralPath;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Random;
+import javax.swing.Timer;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import org.alchemy.core.*;
@@ -39,10 +44,35 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
     private int grid = 0;             // 0 = off
     private boolean spectrum = false; // parallel lines in shifting colours (subway style)
     private boolean pressurePads = true;
+    private int jog = 35;             // 0..100 how often runs get a 45 degree dogleg
+    private int bits = 25;            // 0..100 tiny rectangles along the trace
+    private int pulse = 40;           // 0..100 thickness pumps with bass and kicks
+    private int shake = 25;           // 0..100 traces jitter on kicks and hats
+
+    /** One drawn stroke: its snapped path plus the settings it was drawn with */
+    private static final class Trace {
+
+        List<Point2D.Double> pts;
+        double[] w;
+        boolean[] hard;
+        long seed;
+        int corner, pad, jog, bits;
+        double gap, scale;
+        final List<AlcShape> shapes = new ArrayList<AlcShape>();
+        final Random shakeRng = new Random();
+        float lastMul = -1, lastShake = -1;
+    }
+    private Trace drawing;
+    /** how many of the newest traces react to the music */
+    private static final int MAX_LIVE = 60;
+    private final List<Trace> live = new ArrayList<Trace>();
+    private Timer timer;
+    private int lastKick, lastHat;
+    private float kickEnv, hatEnv;
+    private long lastFrame;
 
     // ---- State
     private final CircuitGeometry geo = new CircuitGeometry();
-    private final List<AlcShape> current = new ArrayList<AlcShape>();
     private Point lastPoint;
     private long lastTime;
     private float smoothSpeed = 0;
@@ -55,6 +85,28 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
     protected void setup() {
         createSubToolBarSection();
         toolBar.addSubToolBarSection(subToolBarSection);
+        audio.use();
+        lastKick = audio.getKickCount();
+        lastHat = audio.getHatCount();
+        AlcLive.get().addListener(new AlcLive.Listener() {
+
+            public void freeze() {
+                settleAll();
+            }
+        });
+        timer = new Timer(16, new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                animate();
+            }
+        });
+        lastFrame = System.currentTimeMillis();
+        timer.start();
+    }
+
+    @Override
+    protected void cleared() {
+        live.clear();
     }
 
     @Override
@@ -156,6 +208,31 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
         });
         subToolBarSection.add(spectrumButton);
 
+        subToolBarSection.add(AlcSubControls.slider("Jogs", "How often straight runs break into segments with 45 degree doglegs", 0, 100, jog, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                jog = v;
+            }
+        }));
+        subToolBarSection.add(AlcSubControls.slider("Bits", "Tiny rectangles along the trace, like parts on a circuit board", 0, 100, bits, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                bits = v;
+            }
+        }));
+        subToolBarSection.add(AlcSubControls.slider("Pulse", "Thickness pumps with the bass and kick drum (0 = still)", 0, 100, pulse, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                pulse = v;
+            }
+        }));
+        subToolBarSection.add(AlcSubControls.slider("Shake", "Traces jitter on kicks and hi-hats (0 = still)", 0, 100, shake, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                shake = v;
+            }
+        }));
+
         final AlcSubSlider gridSlider = new AlcSubSlider("Grid", 0, 80, grid);
         gridSlider.setToolTipText("Lock corners to an invisible grid so separate traces line up (0 = off)");
         gridSlider.addChangeListener(new ChangeListener() {
@@ -204,7 +281,14 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
         geo.start(p.x, p.y, widthFor(usingPen() ? canvas.getPenPressure() : 0.6f));
         lastPoint = p;
         lastTime = System.currentTimeMillis();
-        current.clear();
+        Trace t = new Trace();
+        t.seed = System.nanoTime();
+        t.corner = corner;
+        t.pad = pad;
+        t.jog = jog;
+        t.bits = bits;
+        t.gap = gap;
+        t.scale = Math.max(3, width);
         Color base = canvas.getColor();
         float[] hsb = Color.RGBtoHSB(base.getRed(), base.getGreen(), base.getBlue(), null);
         for (int i = 0; i < lines; i++) {
@@ -214,58 +298,154 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
                 c = Color.getHSBColor(h - (float) Math.floor(h), Math.max(0.6f, hsb[1]), Math.max(0.7f, hsb[2]));
             }
             AlcShape s = new AlcShape(new GeneralPath(), c, canvas.getAlpha(), STYLE_FILL, 1);
-            current.add(s);
+            t.shapes.add(s);
             canvas.createShapes.add(s);
         }
-        rebuild();
+        drawing = t;
+        capture(t);
+        build(t, 1, 0, 0, 0);
         canvas.redraw();
     }
 
     @Override
     public void mouseDragged(MouseEvent e) {
-        if (current.isEmpty()) {
+        if (drawing == null) {
             return;
         }
         Point p = e.getPoint();
         float pr = pressure(p);
         geo.add(p.x, p.y, widthFor(pr), pressurePads && usingPen() && pr > 0.75f);
-        rebuild();
+        capture(drawing);
+        build(drawing, 1, 0, 0, 0);
         canvas.redraw();
     }
 
     @Override
     public void mouseReleased(MouseEvent e) {
-        if (current.isEmpty()) {
+        if (drawing == null) {
             return;
         }
-        rebuild();
-        current.clear();
+        capture(drawing);
+        build(drawing, 1, 0, 0, 0);
+        live.add(drawing);
+        drawing = null;
+        // only the newest traces dance, so a busy canvas stays smooth; older ones come to rest
+        while (live.size() > MAX_LIVE) {
+            Trace old = live.remove(0);
+            build(old, 1, 0, 0, 0);
+        }
         canvas.commitShapes();
         canvas.redraw();
     }
 
-    /** Rebuild every parallel trace from the snapped path */
-    private void rebuild() {
-        List<Point2D.Double> pts = geo.polyline();
-        int runs = Math.max(1, pts.size() - 1);
-        double[] w = new double[runs];
+    /** Copy the snapped path out of the geometry into the trace */
+    private void capture(Trace t) {
+        t.pts = new ArrayList<Point2D.Double>(geo.polyline());
+        int runs = Math.max(1, t.pts.size() - 1);
+        t.w = new double[runs];
         for (int i = 0; i < runs; i++) {
-            w[i] = geo.widthOf(i);
+            t.w[i] = geo.widthOf(i);
         }
-        boolean[] hard = new boolean[pts.size()];
-        for (int i = 0; i < pts.size() && i < geo.pressed.size(); i++) {
-            hard[i] = geo.pressed.get(i);
+        t.hard = new boolean[t.pts.size()];
+        for (int i = 0; i < t.pts.size() && i < geo.pressed.size(); i++) {
+            t.hard[i] = geo.pressed.get(i);
+        }
+    }
+
+    /**
+     * Rebuild every parallel line of a trace.
+     * @param mul    thickness multiplier (pulse)
+     * @param dx     shake offset
+     * @param dy     shake offset
+     * @param side   sideways shake (keeps every angle at 45/90 degrees)
+     */
+    private void build(Trace t, double mul, double dx, double dy, double side) {
+        CircuitGeometry.Built b = CircuitGeometry.jogs(t.pts, t.w, t.hard, t.seed, t.jog / 100.0, t.scale);
+        double[] w = b.w;
+        if (mul != 1) {
+            w = new double[b.w.length];
+            for (int i = 0; i < w.length; i++) {
+                w[i] = b.w[i] * mul;
+            }
         }
         double maxW = 0;
-        for (double v : w) {
+        for (double v : t.w) {
             maxW = Math.max(maxW, v);
         }
-        double spacing = maxW + gap;
-        for (int i = 0; i < current.size(); i++) {
-            double off = (i - (current.size() - 1) / 2.0) * spacing;
-            List<Point2D.Double> line = CircuitGeometry.offset(pts, off);
-            GeneralPath gp = CircuitGeometry.outline(line, w, hard, corner, pad, 2.2);
-            current.get(i).setPath(gp);
+        double spacing = maxW + t.gap;
+        List<Point2D.Double> pts = b.pts;
+        if (dx != 0 || dy != 0) {
+            pts = new ArrayList<Point2D.Double>(b.pts.size());
+            for (Point2D.Double q : b.pts) {
+                pts.add(new Point2D.Double(q.x + dx, q.y + dy));
+            }
         }
+        int n = t.shapes.size();
+        for (int i = 0; i < n; i++) {
+            double off = (i - (n - 1) / 2.0) * spacing + side * (i % 2 == 0 ? 1 : -0.6);
+            List<Point2D.Double> line = CircuitGeometry.offset(pts, off);
+            GeneralPath gp = CircuitGeometry.outline(line, w, b.hard, t.corner, t.pad, 2.2);
+            CircuitGeometry.bits(gp, line, w, t.seed + i * 977L, t.bits / 20.0, t.scale);
+            t.shapes.get(i).setPath(gp);
+        }
+    }
+
+    // ---------------------------------------------------------- Music
+
+    private void animate() {
+        long now = System.currentTimeMillis();
+        float dt = Math.min(0.1f, (now - lastFrame) / 1000f);
+        lastFrame = now;
+        int k = audio.getKickCount(), h = audio.getHatCount();
+        if (k != lastKick) {
+            lastKick = k;
+            kickEnv = 1f;
+        }
+        if (h != lastHat) {
+            lastHat = h;
+            hatEnv = 1f;
+        }
+        kickEnv *= (float) Math.exp(-dt * 7);
+        hatEnv *= (float) Math.exp(-dt * 14);
+        if (live.isEmpty()) {
+            return;
+        }
+        float bass = audio.getBass(), high = audio.getHigh();
+        // how much each control moves the traces right now
+        float mul = 1f + (pulse / 100f) * (0.9f * kickEnv + 0.7f * bass);
+        float amp = (shake / 100f) * (14f * kickEnv + 6f * hatEnv + 3f * high);
+        IdentityHashMap<AlcShape, Boolean> on = AlcStrokeRecorder.onCanvas();
+        boolean changed = false;
+        Iterator<Trace> it = live.iterator();
+        while (it.hasNext()) {
+            Trace t = it.next();
+            if (t.shapes.isEmpty() || !on.containsKey(t.shapes.get(0))) {
+                it.remove();   // erased, undone or pushed out by the layer limit
+                continue;
+            }
+            // settle when quiet: no rebuild if nothing visible would change
+            if (Math.abs(mul - t.lastMul) < 0.01f && amp < 0.3f && t.lastShake < 0.3f) {
+                continue;
+            }
+            Random r = t.shakeRng;
+            double dx = (r.nextFloat() * 2 - 1) * amp, dy = (r.nextFloat() * 2 - 1) * amp;
+            double side = (r.nextFloat() * 2 - 1) * amp * 0.6;
+            build(t, mul, dx, dy, side);
+            t.lastMul = mul;
+            t.lastShake = amp;
+            changed = true;
+        }
+        if (changed) {
+            canvas.requestRedraw();
+        }
+    }
+
+    /** Bake every trace as it is now (Live freeze) - back to its resting shape, then stop */
+    private void settleAll() {
+        for (Trace t : live) {
+            build(t, 1, 0, 0, 0);
+        }
+        live.clear();
+        canvas.requestRedraw();
     }
 }
