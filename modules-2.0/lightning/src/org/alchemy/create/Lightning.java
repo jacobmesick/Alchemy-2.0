@@ -21,6 +21,11 @@
 package org.alchemy.create;
 
 import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import javax.swing.ImageIcon;
+import javax.swing.JColorChooser;
+import java.util.prefs.Preferences;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
@@ -48,6 +53,13 @@ public class Lightning extends AlcModule implements AlcConstants {
     private boolean flicker = true;
     private boolean electric = true;
     private boolean halo = true;
+    /** Bolt colours used when Electric is on (picked with the Core and Glow buttons) */
+    private final Preferences prefs = Preferences.userRoot().node("org/alchemy/lightning");
+    private Color coreCol = new Color(prefs.getInt("core", new Color(235, 245, 255).getRGB()));
+    private Color glowCol = new Color(prefs.getInt("glow", new Color(120, 90, 255).getRGB()));
+    private int hue = 0;            // hue shift, degrees (MIDI-learnable)
+    private boolean cycle = false;  // shift the hue a little on every strike
+    private float cycleHue = 0;
     private static final int MAX_LIVE = 12;
 
     // -------------------------------------------------------------- State
@@ -157,6 +169,90 @@ public class Lightning extends AlcModule implements AlcConstants {
         return b;
     }
 
+    private AlcSubToggleButton electricButton;
+
+    private static ImageIcon swatch(Color c) {
+        BufferedImage im = new BufferedImage(14, 14, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = im.createGraphics();
+        g.setColor(new Color(90, 90, 100));
+        g.fillRect(0, 0, 14, 14);
+        g.setColor(c);
+        g.fillRect(1, 1, 12, 12);
+        g.dispose();
+        return new ImageIcon(im);
+    }
+
+    private AlcSubButton colourButton(final String name, String tip, final boolean core) {
+        final AlcSubButton b = new AlcSubButton(name);
+        b.setIcon(swatch(core ? coreCol : glowCol));
+        b.setToolTipText(tip);
+        b.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                Color c = JColorChooser.showDialog(b, "Lightning " + name + " colour", core ? coreCol : glowCol);
+                if (c == null) {
+                    return;
+                }
+                if (core) {
+                    coreCol = c;
+                    prefs.putInt("core", c.getRGB());
+                } else {
+                    glowCol = c;
+                    prefs.putInt("glow", c.getRGB());
+                }
+                b.setIcon(swatch(c));
+                if (!electric && electricButton != null) {
+                    electricButton.doClick();
+                }
+                recolourLive();
+            }
+        });
+        return b;
+    }
+
+    /** Colours for the next strike, after the Hue and Cycle settings */
+    private Color[] colours(Arc a) {
+        Color coreColor, haloColor;
+        if (electric) {
+            coreColor = coreCol;
+            haloColor = glowCol;
+        } else {
+            coreColor = brighter(a.color);
+            haloColor = a.color;
+        }
+        float shift = (hue + cycleHue) / 360f;
+        if (shift % 1f != 0f) {
+            coreColor = shiftHue(coreColor, shift);
+            haloColor = shiftHue(haloColor, shift);
+        }
+        return new Color[]{coreColor, haloColor};
+    }
+
+    private static Color shiftHue(Color c, float shift) {
+        float[] hsb = Color.RGBtoHSB(c.getRed(), c.getGreen(), c.getBlue(), null);
+        float h = (hsb[0] + shift) % 1f;
+        return Color.getHSBColor(h < 0 ? h + 1 : h, hsb[1], hsb[2]);
+    }
+
+    /** Repaint bolts already on screen in the new colours */
+    private void recolourLive() {
+        for (Arc a : arcs) {
+            if (a.bolt == null) {
+                continue;
+            }
+            Color[] cc = colours(a);
+            for (int i = 0; i < a.bolt.shapes.size(); i++) {
+                AlcShape s = a.bolt.shapes.get(i);
+                int al = s.getAlpha();
+                // core strokes are the narrowest of each group of three (or are alone without halo)
+                boolean isCore = a.bolt.alphas.get(i) > 90 || !a.halo;
+                s.setColor(isCore ? cc[0] : cc[1]);
+                s.setAlpha(al);
+            }
+        }
+        canvas.requestRedraw();
+    }
+
     private void createSubToolBarSection() {
         subToolBarSection = new AlcToolBarSubSection(this);
         subToolBarSection.add(toggle("Kick", "Strike on kick drums", onKick, new IntSetter() {
@@ -213,10 +309,25 @@ public class Lightning extends AlcModule implements AlcConstants {
                 flicker = v == 1;
             }
         }));
-        subToolBarSection.add(toggle("Electric", "Blue-white bolt with a violet halo (off: Alchemy's colour)", electric, new IntSetter() {
+        subToolBarSection.add(electricButton = toggle("Electric", "Use the Core and Glow colours (off: Alchemy's colour)", electric, new IntSetter() {
 
             public void set(int v) {
                 electric = v == 1;
+            }
+        }));
+        subToolBarSection.add(colourButton("Core", "Colour of the bolt's bright core (turns Electric on)", true));
+        subToolBarSection.add(colourButton("Glow", "Colour of the halo around the bolt (turns Electric on)", false));
+        subToolBarSection.add(slider("Hue", "Shift the bolt colour round the colour wheel (0 = no shift)", 0, 360, hue, new IntSetter() {
+
+            public void set(int v) {
+                hue = v;
+                recolourLive();
+            }
+        }));
+        subToolBarSection.add(toggle("Cycle", "Change colour a little on every strike", cycle, new IntSetter() {
+
+            public void set(int v) {
+                cycle = v == 1;
             }
         }));
         subToolBarSection.add(toggle("Halo", "Soft wide glow around the bolt", halo, new IntSetter() {
@@ -350,14 +461,11 @@ public class Lightning extends AlcModule implements AlcConstants {
         add(core[0], xs, ys);
         fork(a, core, xs, ys, 1);
 
-        Color coreColor, haloColor;
-        if (a.electric) {
-            coreColor = new Color(235, 245, 255);
-            haloColor = new Color(120, 90, 255);
-        } else {
-            coreColor = brighter(a.color);
-            haloColor = a.color;
+        if (cycle) {
+            cycleHue = (cycleHue + 29) % 360;
         }
+        Color[] cc = colours(a);
+        Color coreColor = cc[0], haloColor = cc[1];
         int baseAlpha = Math.min(255, Math.round(255 * Math.min(1f, 0.6f + 0.4f * strength)));
         float w = a.width * (0.7f + 0.5f * Math.min(1.5f, strength));
         for (int d = 2; d >= 0; d--) {

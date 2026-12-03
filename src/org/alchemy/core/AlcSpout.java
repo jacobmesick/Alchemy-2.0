@@ -60,7 +60,7 @@ public final class AlcSpout {
 
     private AlcSpout() {
         fps = prefs.getInt("fps", 30);
-        transparent = prefs.getBoolean("transparent", false);
+        transparent = prefs.getBoolean("transparent", true);
         hd = prefs.getBoolean("hd", false);
         premultiply = prefs.getBoolean("premultiply", true);
         Runtime.getRuntime().addShutdownHook(new Thread() {
@@ -157,6 +157,7 @@ public final class AlcSpout {
     public void setTransparent(boolean on) {
         transparent = on;
         prefs.putBoolean("transparent", on);
+        try { prefs.flush(); } catch (Exception ex) { }
         committed = null;
         committedCount = -1;
         layerModeChanged();
@@ -313,6 +314,19 @@ public final class AlcSpout {
     }
 
     private static void drawShape(Graphics2D g, AlcShape shape) {
+        drawOne(g, shape);
+        java.awt.geom.AffineTransform[] m = shape.mirror;
+        if (m != null) {
+            java.awt.geom.AffineTransform saved = g.getTransform();
+            for (java.awt.geom.AffineTransform t : m) {
+                g.transform(t);
+                drawOne(g, shape);
+                g.setTransform(saved);
+            }
+        }
+    }
+
+    private static void drawOne(Graphics2D g, AlcShape shape) {
         g.setPaint(shape.getPaint());
         if (shape.getStyle() == AlcConstants.STYLE_STROKE) {
             g.setStroke(new BasicStroke(shape.getLineWidth(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_BEVEL));

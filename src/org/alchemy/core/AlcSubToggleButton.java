@@ -51,4 +51,35 @@ public class AlcSubToggleButton extends JToggleButton implements AlcConstants {
         this.setContentAreaFilled(false);  // Draw the background behind the button
         this.setFocusPainted(false);       // Draw the highlight when focused
     }
+
+    /** Alchemy 2.0: text-only toggles get a purple pill when on, dimmed text when off */
+    @Override
+    protected void paintComponent(java.awt.Graphics g) {
+        if (getIcon() == null) {
+            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            if (isSelected()) {
+                g2.setColor(AlcTheme.ACCENT);
+                g2.fillRoundRect(0, 1, getWidth(), getHeight() - 2, 8, 8);
+                setForeground(java.awt.Color.WHITE);
+            } else {
+                if (getModel().isRollover()) {
+                    g2.setColor(AlcTheme.pick(new java.awt.Color(0, 0, 0, 30), new java.awt.Color(255, 255, 255, 30)));
+                    g2.fillRoundRect(0, 1, getWidth(), getHeight() - 2, 8, 8);
+                }
+                setForeground(AlcTheme.pick(new java.awt.Color(110, 110, 110), new java.awt.Color(150, 150, 160)));
+            }
+            g2.dispose();
+        }
+        super.paintComponent(g);
+    }
+
+    @Override
+    public java.awt.Insets getInsets() {
+        java.awt.Insets in = super.getInsets();
+        if (getIcon() == null) {
+            return new java.awt.Insets(in.top, in.left + 5, in.bottom, in.right + 5);
+        }
+        return in;
+    }
 }
