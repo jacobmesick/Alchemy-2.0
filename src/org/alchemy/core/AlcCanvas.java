@@ -48,6 +48,9 @@ import jpen.event.PenListener;
  * Think saving pdfs, printing, and of course displaying! 
  */
 public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, MouseMotionListener, PenListener, Printable {
+    /** Alchemy 2.0: copies the Mirror affect wants for shapes brushes add straight to the canvas (null = off) */
+    public static volatile java.awt.geom.AffineTransform[] liveMirror;
+
     //////////////////////////////////////////////////////////////
     // GLOBAL SHAPE SETTINGS
     //////////////////////////////////////////////////////////////
@@ -700,6 +703,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** Commit all shapes to the main {@link #shapes} array and render the image buffer */
     public void commitShapes() {
+        for (AlcShape sh : createShapes) { sh.mirrorChecked = true; }
+        for (AlcShape sh : affectShapes) { sh.mirrorChecked = true; }
         // Add the createShapes and affectShapes to the main array
         // Add to the bottom if drawUnder is on
         if (drawUnder) {
@@ -2205,8 +2210,28 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
         /** Alchemy 2.0: draw shapes from..to-1 of a list (the original per-shape drawing code) */
         void paintShapes(Graphics2D g2, java.util.List list, int from, int to, PdfContentByte cb) {
+                boolean tag = list == Alchemy.canvas.shapes;
                 for (int i = from; i < to; i++) {
                     AlcShape currentShape = (AlcShape) list.get(i);
+                    if (tag && !currentShape.mirrorChecked) {
+                        currentShape.mirrorChecked = true;
+                        currentShape.mirror = liveMirror;
+                    }
+                    paintOne(g2, currentShape, cb);
+                    java.awt.geom.AffineTransform[] m = currentShape.mirror;
+                    if (m != null) {
+                        java.awt.geom.AffineTransform saved = g2.getTransform();
+                        for (java.awt.geom.AffineTransform t : m) {
+                            g2.transform(t);
+                            paintOne(g2, currentShape, null);
+                            g2.setTransform(saved);
+                        }
+                    }
+                }
+        }
+
+        private void paintOne(Graphics2D g2, AlcShape currentShape, PdfContentByte cb) {
+                {
                     Paint paint = currentShape.getPaint();
 
                     

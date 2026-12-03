@@ -30,6 +30,11 @@ import java.util.ArrayList;
  * with other variables defining the color, style, alpha etc...
  */
 public class AlcShape implements AlcConstants, Cloneable, Serializable {
+    /** Alchemy 2.0: extra copies drawn at render time (Mirror for brushes that place shapes directly) */
+    public transient java.awt.geom.AffineTransform[] mirror;
+    /** Alchemy 2.0: true once the render-time mirror has been decided for this shape */
+    public transient boolean mirrorChecked;
+
 
     //////////////////////////////////////////////////////////////
     // SHAPE ATTRIBUTES

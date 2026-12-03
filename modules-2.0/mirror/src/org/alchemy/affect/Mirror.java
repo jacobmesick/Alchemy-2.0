@@ -71,6 +71,7 @@ public class Mirror extends AlcModule implements AlcConstants {
     protected void reselect() {
         toolBar.addSubToolBarSection(subToolBarSection);
         resetAxis();
+        publishLive();
     }
 
     @Override
@@ -165,6 +166,22 @@ public class Mirror extends AlcModule implements AlcConstants {
 
     private void invalidate() {
         builtFor = Integer.MIN_VALUE;
+        publishLive();
+    }
+
+    /** Share the copies with the canvas so brushes that place shapes directly
+     *  (Lightning, Ink Bleed, Stamps...) are mirrored too, at draw time. */
+    private void publishLive() {
+        horizontalAxis = baseHorizontalAxis;
+        verticalAxis = baseVerticalAxis;
+        buildTransforms();
+        AlcCanvas.liveMirror = transforms.isEmpty() ? null
+                : transforms.toArray(new AffineTransform[transforms.size()]);
+    }
+
+    @Override
+    protected void deselect() {
+        AlcCanvas.liveMirror = null;
     }
 
     /** Rebuild the list of copies if anything changed. */
