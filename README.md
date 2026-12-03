@@ -34,7 +34,8 @@ crackle-glazed celadon tile ([logo files](docs/logo)). (Earlier builds of this f
     (red, green, orange, blue, yellow), Warm White, Cool White or White & Gold; patterns Steady, Alternate,
     Chase, Sequence, Random, Strobe and Pulse, with Speed in steps per beat
   - **Storm Clouds**: billowing storm clouds traced along the stroke, lit from inside by lightning on
-    kicks and snares with a real double flicker; now and then a forked bolt drops from a cloud's belly
+    kicks and snares with a real double flicker; now and then a forked bolt drops from a cloud's belly; cumulus shapes
+    with near and far billows, sunlit tops and grey bases that slowly roll and breathe (Puffy, Rough, Depth, Boil)
   - **Smoke Drift**: charcoal strokes that turn to smoke - the wisps fray, curl apart on a turning
     breeze, rise and fade; kicks send a gust through them
   - **Particle Burst**: strokes made of particles that explode on every kick and pull back together

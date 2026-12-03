@@ -17,6 +17,7 @@
 package org.alchemy.create;
 
 import java.awt.Color;
+import java.awt.GradientPaint;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
@@ -36,17 +37,32 @@ public class StormClouds extends AlcModule implements AlcConstants {
     private int storm = 50;      // how often clouds flash with the music
     private int flash = 70;      // how bright the flashes are
     private int bolts = 25;      // chance a flash drops a bolt, %
-    private int boil = 12;       // slow churning of the billows
+    private int boil = 30;       // slow churning of the billows
+    private int depth = 60;      // how strongly near billows stand out from far ones
     private int puffy = 60;      // cauliflower detail on the tops
     private int rough = 35;      // noise on the billow edges
     private boolean flatBase = true;
     private static final int MAX_LIVE = 20;
-    // layers: belly shadow, soft edge, body, core, tops, glow, bolt
-    private static final int SHADOW = 0, HAZE = 1, EDGE = 2, BODY = 3, CORE = 4, TOPS = 5, GLOWOUT = 6, GLOW = 7, BOLT = 8, LAYERS = 9;
+    // layers, back to front: belly shadow, haze, then three depth bands (far, middle, near) each with
+    // a contact-shadow rim, a top-lit body and a highlight; then the lightning glow and the bolt
+    private static final int SHADOW = 0, HAZE = 1, BANDS = 3, GLOWOUT = 2 + BANDS * 3, GLOW = GLOWOUT + 1, BOLT = GLOW + 1, LAYERS = BOLT + 1;
+    private static final int BODY = body(1);   // the layer used to tell whether a cloud is still on the canvas
+
+    private static int rim(int band) {
+        return 2 + band * 3;
+    }
+
+    private static int body(int band) {
+        return 3 + band * 3;
+    }
+
+    private static int light(int band) {
+        return 4 + band * 3;
+    }
 
     private static final class Billow {
 
-        float x, y, r, phase, base, seed;
+        float x, y, r, phase, base, seed, depth;
         int puff;
         boolean sub;
     }
@@ -62,6 +78,8 @@ public class StormClouds extends AlcModule implements AlcConstants {
         int flashPuff = -1;
         float boltT = 99;
         float time;
+        float[] hsb;
+        int alpha;
         boolean dirty = true;
     }
     private final List<Cloud> live = new ArrayList<Cloud>();
@@ -162,7 +180,16 @@ public class StormClouds extends AlcModule implements AlcConstants {
                 flatBase = v == 1;
             }
         }));
-        subToolBarSection.add(AlcSubControls.slider("Boil", "How much the billows churn while the music plays", 0, 100, boil, new AlcSubControls.Setter() {
+        subToolBarSection.add(AlcSubControls.slider("Depth", "How much near billows stand out from far ones - shading, contact shadows and highlights", 0, 100, depth, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                depth = v;
+                for (Cloud c : live) {
+                    c.dirty = true;
+                }
+            }
+        }));
+        subToolBarSection.add(AlcSubControls.slider("Boil", "How much the billows roll and breathe - slow on its own, faster with the music", 0, 100, boil, new AlcSubControls.Setter() {
 
             public void set(int v) {
                 boil = v;
@@ -178,21 +205,18 @@ public class StormClouds extends AlcModule implements AlcConstants {
         Color base = canvas.getColor();
         int a = canvas.getAlpha();
         float[] hsb = Color.RGBtoHSB(base.getRed(), base.getGreen(), base.getBlue(), null);
-        Color[] col = new Color[LAYERS];
-        col[SHADOW] = Color.getHSBColor(hsb[0], hsb[1], hsb[2] * 0.35f);
-        col[HAZE] = Color.getHSBColor(hsb[0], hsb[1], hsb[2] * 0.8f);
-        col[EDGE] = Color.getHSBColor(hsb[0], hsb[1], hsb[2] * 0.85f);
-        col[BODY] = base;
-        col[CORE] = Color.getHSBColor(hsb[0], hsb[1] * 0.85f, Math.min(1, hsb[2] * 0.85f + 0.12f));
-        col[TOPS] = Color.getHSBColor(hsb[0], hsb[1] * 0.35f, Math.min(1, hsb[2] * 0.5f + 0.5f));
-        col[GLOWOUT] = new Color(190, 186, 255);  // lightning light spreading through the cloud
-        col[GLOW] = new Color(240, 238, 255);
-        col[BOLT] = new Color(246, 244, 255);
-        float[] alpha = {0.7f, 0.12f, 0.22f, 0.5f, 0.55f, 0.45f, 0f, 0f, 0f};
+        c.hsb = hsb;
+        c.alpha = a;
         for (int k = 0; k < LAYERS; k++) {
-            c.baseAlpha[k] = Math.round(a * alpha[k]);
+            Color col = k == SHADOW ? Color.getHSBColor(hsb[0], hsb[1], hsb[2] * 0.35f)
+                    : k == HAZE ? Color.getHSBColor(hsb[0], hsb[1], hsb[2] * 0.8f)
+                    : k == GLOWOUT ? new Color(190, 186, 255)   // lightning light spreading through the cloud
+                    : k == GLOW ? new Color(240, 238, 255)
+                    : k == BOLT ? new Color(246, 244, 255) : base;
+            float al = k == SHADOW ? 0.6f : k == HAZE ? 0.12f : k < GLOWOUT ? 1f : 0f;
+            c.baseAlpha[k] = Math.round(a * al);
             int style = k == BOLT ? STYLE_STROKE : STYLE_FILL;
-            c.shapes[k] = new AlcShape(new GeneralPath(), col[k], c.baseAlpha[k], style, k == BOLT ? 2.2f : 1);
+            c.shapes[k] = new AlcShape(new GeneralPath(), col, c.baseAlpha[k], style, k == BOLT ? 2.2f : 1);
             canvas.createShapes.add(c.shapes[k]);
         }
         drawing = c;
@@ -270,6 +294,8 @@ public class StormClouds extends AlcModule implements AlcConstants {
             // each billow's own underside is flattened, so the base stays smooth along the stroke
             b.base = flatBase ? Math.min(base, b.y + b.r * 0.55f) : base;
             b.puff = idx;
+            // towers lean towards you as they climb, so their tops overlap the billows behind
+            b.depth = tower ? Math.min(1, 0.25f + 0.12f * i + rnd.nextFloat() * 0.3f) : rnd.nextFloat();
             c.billows.add(b);
             mains.add(b);
         }
@@ -281,6 +307,7 @@ public class StormClouds extends AlcModule implements AlcConstants {
         belly.seed = rnd.nextFloat() * 500;
         belly.base = base;
         belly.puff = idx;
+        belly.depth = 0;
         c.billows.add(belly);
         // cauliflower: small billows bubbling up round the top edge of each big one
         int subs = Math.round(puffy / 100f * 3);
@@ -297,6 +324,8 @@ public class StormClouds extends AlcModule implements AlcConstants {
                 sb.base = Float.MAX_VALUE;   // the cauliflower tops stay round
                 sb.puff = idx;
                 sb.sub = true;
+                // cauliflower bubbles sit just in front of the billow they grow from
+                sb.depth = Math.min(1, m.depth + 0.2f + rnd.nextFloat() * 0.25f);
                 c.billows.add(sb);
             }
         }
@@ -339,8 +368,8 @@ public class StormClouds extends AlcModule implements AlcConstants {
             boolean active = c.flashT < 0.6f || c.boltT < 0.3f;
             c.flashT += dt;
             c.boltT += dt;
-            if (playing && boil > 0) {
-                c.time += dt * (0.4f + level);
+            if (boil > 0) {
+                c.time += dt * (0.35f + (playing ? 0.4f + level * 1.5f : 0));
                 c.dirty = true;
             }
             if (active || c.dirty) {
@@ -405,38 +434,44 @@ public class StormClouds extends AlcModule implements AlcConstants {
 
     private void rebuild(Cloud c) {
         c.dirty = false;
-        float boilAmt = boil / 100f;
+        float boilAmt = boil / 100f, dep = depth / 100f;
         GeneralPath[] p = new GeneralPath[LAYERS];
         for (int k = 0; k < BOLT; k++) {
-            p[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO, c.billows.size() * 14);
+            p[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO, c.billows.size() * 6);
         }
-        // light comes from above: billows higher in the cloud are drawn lighter (tops), lower ones darker
         float env = envelope(c.flashT) * c.flashStrength;
         float[] fp = c.flashPuff >= 0 && c.flashPuff < c.puffs.size() ? c.puffs.get(c.flashPuff) : null;
+        float top = Float.MAX_VALUE, bottom = -Float.MAX_VALUE;
+        float rg = rough / 100f * 0.22f, t = c.time;
         for (Billow b : c.billows) {
-            float churn = 1 + boilAmt * 0.12f * (float) Math.sin(c.time * 1.3f + b.phase);
-            float bx = b.x + boilAmt * 3 * (float) Math.sin(c.time * 0.7f + b.phase * 2);
-            float r = b.r * churn;
-            float rg = rough / 100f * 0.22f, sd = b.seed;
+            // billows breathe in and out and drift a little, each on its own slow noise
+            float breathe = 1 + boilAmt * 0.16f * noise(t * 0.35f, b.seed, 1.7f);
+            float bx = b.x + boilAmt * 5 * noise(t * 0.3f, b.seed + 40, 3.1f);
+            float by = b.y + boilAmt * 3 * noise(t * 0.3f, b.seed + 80, 4.3f);
+            float r = b.r * breathe, sd = b.seed;
+            // the edges roll: the noise slides through time
+            float z = t * 0.22f;
+            top = Math.min(top, by - r);
+            bottom = Math.max(bottom, Math.min(b.base, by + r));
+            int band = Math.min(BANDS - 1, (int) (b.depth * BANDS));
             if (!b.sub) {
-                blob(p[SHADOW], bx + r * 0.06f, b.y + r * 0.3f, r * 0.9f, rg, sd, b.base + r * 0.12f);
-                blob(p[HAZE], bx, b.y, r * 1.2f, rg * 1.3f, sd + 7, b.base + r * 0.08f);
+                blob(p[SHADOW], bx + r * 0.06f, by + r * 0.3f, r * 0.9f, rg, sd, b.base + r * 0.12f, z);
+                blob(p[HAZE], bx, by, r * 1.2f, rg * 1.3f, sd + 7, b.base + r * 0.08f, z);
             }
-            blob(p[EDGE], bx, b.y, r * 1.06f, rg, sd + 3, b.base);
-            blob(p[BODY], bx, b.y, r * 0.9f, rg, sd + 3, b.base);
-            if (!b.sub) {
-                blob(p[CORE], bx - r * 0.06f, b.y - r * 0.12f, r * 0.68f, rg, sd + 11, b.base - r * 0.15f);
-            }
-            blob(p[TOPS], bx - r * 0.14f, b.y - r * 0.32f, r * (b.sub ? 0.55f : 0.42f), rg, sd + 19, b.base - r * 0.3f);
+            // contact shadow: a darker rim just below and right, falling on whatever is behind
+            blob(p[rim(band)], bx + r * 0.06f, by + r * 0.03f, r * 1.06f, rg, sd + 3, b.base, z);
+            blob(p[body(band)], bx, by, r, rg, sd + 3, b.base, z);
+            // sunlit side: a smaller blob towards the top left
+            blob(p[light(band)], bx - r * 0.16f, by - r * 0.2f, r * (b.sub ? 0.7f : 0.62f), rg, sd + 19, b.base - r * 0.25f, z);
             if (env > 0.01f && fp != null) {
                 // light spreads through the billows near where it struck
-                float d = (float) Math.hypot(bx - fp[0], b.y - fp[1]);
+                float d = (float) Math.hypot(bx - fp[0], by - fp[1]);
                 float reach = fp[2] * (1.6f + 1.2f * c.flashStrength);
                 if (d < reach) {
                     float k = 1 - d / reach;
-                    blob(p[GLOWOUT], bx, b.y, r * (0.8f + 0.4f * k), rough / 100f * 0.22f, b.seed + 3, b.base);
+                    blob(p[GLOWOUT], bx, by, r * (0.8f + 0.4f * k), rg, b.seed + 3, b.base, z);
                     if (k > 0.35f) {
-                        blob(p[GLOW], bx, b.y - r * 0.1f, r * (0.3f + 0.5f * k), rough / 100f * 0.22f, b.seed + 5, b.base);
+                        blob(p[GLOW], bx, by - r * 0.1f, r * (0.3f + 0.5f * k), rg, b.seed + 5, b.base, z);
                     }
                 }
             }
@@ -444,12 +479,26 @@ public class StormClouds extends AlcModule implements AlcConstants {
         for (int k = 0; k < BOLT; k++) {
             c.shapes[k].setPath(p[k]);
         }
-        int a = canvas.getAlpha();
+        if (top > bottom) {
+            top = bottom - 1;
+        }
         float bright = flash / 100f;
+        float[] h = c.hsb;
+        int a = c.alpha;
+        for (int band = 0; band < BANDS; band++) {
+            // far billows are darker and a little hazier, near ones brighter
+            float f = 1 + dep * (band - 1) * 0.2f;
+            float shade = 1 - dep * 0.75f;   // how dark the underside gets
+            Color topC = hsbA(h[0], h[1] * 0.6f, Math.min(1, h[2] * f * 1.15f + 0.08f), a * 0.96f);
+            Color botC = hsbA(h[0], h[1], h[2] * f * shade, a * 0.96f);
+            c.shapes[body(band)].setGradientPaint(new GradientPaint(0, top + (bottom - top) * 0.25f, topC, 0, bottom, botC));
+            c.shapes[rim(band)].setAlphaColor(hsbA(h[0], h[1], h[2] * f * 0.35f, a * dep * (band == 0 ? 0.25f : 0.5f)));
+            float glow = 1 + 2.5f * env * bright;
+            Color hl = hsbA(h[0], h[1] * 0.25f, Math.min(1, h[2] * 0.4f + 0.62f), Math.min(255, a * (0.3f + 0.6f * dep) * f * glow));
+            c.shapes[light(band)].setGradientPaint(new GradientPaint(0, top, hl, 0, top + (bottom - top) * 0.75f, new Color(hl.getRed(), hl.getGreen(), hl.getBlue(), 0)));
+        }
         c.shapes[GLOWOUT].setAlpha(Math.max(0, Math.min(255, Math.round(255 * bright * env * 0.35f))));
         c.shapes[GLOW].setAlpha(Math.max(0, Math.min(255, Math.round(255 * bright * env * 0.8f))));
-        // the whole cloud brightens a touch when it flashes
-        c.shapes[TOPS].setAlpha(Math.min(255, Math.round(c.baseAlpha[TOPS] * (1 + 2.5f * env * bright))));
         float be = c.boltT < 0.3f ? envelope(c.boltT) : 0;
         c.shapes[BOLT].setAlpha(Math.max(0, Math.min(255, Math.round(255 * be))));
         if (be <= 0) {
@@ -457,11 +506,16 @@ public class StormClouds extends AlcModule implements AlcConstants {
         }
     }
 
+    private static Color hsbA(float hu, float sa, float br, float alpha) {
+        Color c = Color.getHSBColor(hu, Math.max(0, Math.min(1, sa)), Math.max(0, Math.min(1, br)));
+        return new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.max(0, Math.min(255, Math.round(alpha))));
+    }
+
     /**
      * A lumpy billow: a circle whose edge is pushed in and out by noise, flattened
      * underneath at the cloud's base. All wound the same way so overlaps merge.
      */
-    private static void blob(GeneralPath p, float x, float y, float r, float rough, float seed, float base) {
+    private static void blob(GeneralPath p, float x, float y, float r, float rough, float seed, float base, float z) {
         if (y - r > base) {
             return;
         }
@@ -469,7 +523,7 @@ public class StormClouds extends AlcModule implements AlcConstants {
         for (int k = 0; k < sides; k++) {
             double a = k * Math.PI * 2 / sides;
             float ca = (float) Math.cos(a), sa = (float) Math.sin(a);
-            float n = noise(ca * 1.7f + seed, sa * 1.7f + seed * 0.37f, 0.5f) + 0.5f * noise(ca * 4f + seed, sa * 4f, 2.5f);
+            float n = noise(ca * 1.7f + seed, sa * 1.7f + seed * 0.37f, 0.5f + z) + 0.5f * noise(ca * 4f + seed, sa * 4f, 2.5f + z * 1.6f);
             float rr = r * (1 + rough * n);
             float px = x + rr * ca, py = Math.min(base, y + rr * sa);
             if (k == 0) {
