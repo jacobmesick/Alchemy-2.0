@@ -267,6 +267,9 @@ public class Mirror extends AlcModule implements AlcConstants {
                     } else {
                         cloneShape = shape.customClone(path);
                     }
+                    // the copy keeps the stroke's own colour (brushes like Gradient Trail set their own)
+                    cloneShape.setAlpha(shape.getAlpha());
+                    cloneShape.setColor(shape.getColor());
                     GradientPaint gp = cloneShape.getGradientPaint();
                     if (gp != null) {
                         cloneShape.setGradientPaint(transformGradient(gp, t));
@@ -277,6 +280,15 @@ public class Mirror extends AlcModule implements AlcConstants {
                     AlcShape thisShape = canvas.affectShapes.get(index);
                     thisShape.setPath(path);
                     thisShape.setStyle(shape.getStyle());
+                    if (thisShape.getAlpha() != shape.getAlpha()) {
+                        thisShape.setAlpha(shape.getAlpha());
+                    }
+                    if (thisShape.getColor().getRGB() != shape.getColor().getRGB()) {
+                        thisShape.setColor(shape.getColor());
+                    }
+                    if (thisShape.getLineWidth() != shape.getLineWidth()) {
+                        thisShape.setLineWidth(shape.getLineWidth());
+                    }
                     if (thisShape.hasSpine()) {
                         thisShape.setSpine(transformSpine(spine, t));
                     }
