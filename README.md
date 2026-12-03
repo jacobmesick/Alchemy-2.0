@@ -11,11 +11,11 @@ from the original authors.
 
 **The name:** in *kintsugi*, broken pottery is mended with gold, so the repairs become the most
 beautiful part. Alchemy chased gold too. Kinseam is an old instrument rebuilt plank by plank,
-its new seams left showing in gold. (Earlier builds of this fork were called "Alchemy 2.0". The Spout sender is still named "Alchemy" so existing Resolume setups keep working.)
+its new seams left showing in gold. (Earlier builds of this fork were called "Alchemy 2.0".)
 
 ## What Kinseam adds to Alchemy
 
-- **Spout output** built in: the toolbar's *Spout* button sends the canvas live to Resolume,
+- **Spout output** built in: the toolbar's *Spout* button sends the canvas live (as the source "Kinseam") to Resolume,
   TouchDesigner, OBS (Spout plugin) and other Spout apps on Windows. Right-click for options:
   transparent background, premultiplied alpha, fixed 1920x1080 and frame rate. Toolbars, guides
   and the recording indicator are never sent.

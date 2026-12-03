@@ -148,9 +148,9 @@ class AlcSpoutPanel extends JDialog {
 
             public void actionPerformed(ActionEvent e) {
                 if (receive.isSelected()) {
-                    if ("Alchemy".equalsIgnoreCase(in.getSenderWanted())) {
+                    if (AlcSpout.SENDER_NAME.equalsIgnoreCase(in.getSenderWanted())) {
                         javax.swing.JOptionPane.showMessageDialog(AlcSpoutPanel.this,
-                                "That is Alchemy's own output - receiving it makes a video feedback loop.\n"
+                                "That is Kinseam's own output - receiving it makes a video feedback loop.\n"
                                 + "It can look wild; turn Transparent on above to stop it growing.",
                                 "Spout input", javax.swing.JOptionPane.INFORMATION_MESSAGE);
                     }

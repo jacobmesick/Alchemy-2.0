@@ -25,13 +25,13 @@ import org.alchemy.spout.SpoutBridge;
 
 /**
  * Spout output built into Kinseam: publishes the canvas as the Spout
- * sender "Alchemy" (Resolume, TouchDesigner, OBS, Blender...). Toolbars,
+ * sender "Kinseam" (Resolume, TouchDesigner, OBS, Blender...). Toolbars,
  * guides and the record indicator are never included.
  */
 public final class AlcSpout {
 
     private static final AlcSpout INSTANCE = new AlcSpout();
-    public static final String SENDER_NAME = "Alchemy";
+    public static final String SENDER_NAME = "Kinseam";
 
     public static AlcSpout get() {
         return INSTANCE;
