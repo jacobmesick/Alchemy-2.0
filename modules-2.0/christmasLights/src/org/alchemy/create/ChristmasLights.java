@@ -11,6 +11,9 @@
  *   Pattern - Steady, Alternate, Chase, Sequence (one colour at a time),
  *             Random, Strobe (flash on the beat), Pulse (breathe with the music)
  *   Speed   - steps per beat for Chase / Alternate / Sequence / Random
+ *   Pressure - press harder for bigger bulbs (pen tablets)
+ *   Aim     - Hang (bulbs hang down), Pen (bulbs point the way the pen points),
+ *             Lean (bulbs point the way the pen leans)
  *
  * Alchemy is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -53,12 +56,16 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
     private int size = 9;         // bulb size
     private int glow = 60;        // halo strength
     private int speed = 2;        // steps per beat
+    private boolean pressure = true;
+    private int aim = 1;          // 0 hang, 1 pen direction, 2 pen lean
+    private static final String[] AIMS = {"Hang", "Pen", "Lean"};
     private static final int MAX_LIVE = 30;
     private static final int MAXC = 5;
 
     private static final class Bulb {
 
         float x, y, ux, uy;      // position on the wire, hanging direction
+        float sz;                // this bulb's size
         int color;
         boolean on;
     }
@@ -153,6 +160,25 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
             }
         });
         subToolBarSection.add(pat);
+        subToolBarSection.add(AlcSubControls.toggle("Pressure", "Press harder for bigger bulbs (pen tablets)", pressure, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                pressure = v == 1;
+            }
+        }));
+        final AlcSubComboBox aimBox = new AlcSubComboBox("Aim");
+        for (String n : AIMS) {
+            aimBox.addItem(n);
+        }
+        aimBox.setSelectedIndex(aim);
+        aimBox.setToolTipText("Hang: bulbs hang down. Pen: each bulb points the way the pen points as you draw it. Lean: the way the pen leans.");
+        aimBox.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                aim = Math.max(0, aimBox.getSelectedIndex());
+            }
+        });
+        subToolBarSection.add(aimBox);
         subToolBarSection.add(AlcSubControls.slider("Speed", "Steps per beat (Chase, Alternate, Sequence, Random)", 1, 8, speed, new AlcSubControls.Setter() {
 
             public void set(int v) {
@@ -275,6 +301,25 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
         float l = (float) Math.hypot(cx, cy);
         b.ux = cx / l;
         b.uy = cy / l;
+        b.sz = size;
+        boolean pen = canvas.getPenType() == PEN_STYLUS && canvas.getPenPressure() > 0.0001f;
+        if (pen && pressure) {
+            b.sz = size * (0.35f + 1.3f * Math.min(1f, canvas.getPenPressure()));
+        }
+        if (pen && aim > 0) {
+            // the pen's tilt says which way it is held; a pen held upright keeps the bulb hanging
+            java.awt.geom.Point2D.Float t = canvas.getPenTilt();
+            float px = (float) Math.sin(t.x), py = (float) Math.sin(t.y), m = (float) Math.hypot(px, py);
+            if (m > 0.12f) {
+                float dirx = px / m, diry = py / m;
+                if (aim == 1) {
+                    dirx = -dirx;   // where the pen points: from its top toward the tip
+                    diry = -diry;
+                }
+                b.ux = dirx;
+                b.uy = diry;
+            }
+        }
         b.color = s.bulbs.size() % SETS[s.set].length;
         b.on = true;
         s.bulbs.add(b);
@@ -292,8 +337,8 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
         w.lineTo(pl[0], pl[1]);
         s.wire.setPath(w);
         GeneralPath k = new GeneralPath(GeneralPath.WIND_NON_ZERO);
-        float sz = size;
         for (Bulb b : s.bulbs) {
+            float sz = b.sz;
             // a small socket sitting on the wire
             float px = -b.uy, py = b.ux;
             float w2 = sz * 0.32f, l = sz * 0.55f;
@@ -444,8 +489,8 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
             haloP[c] = new GeneralPath(GeneralPath.WIND_NON_ZERO);
             inP[c] = new GeneralPath(GeneralPath.WIND_NON_ZERO);
         }
-        float sz = size;
         for (Bulb b : s.bulbs) {
+            float sz = b.sz;
             boolean lit = allOn || b.on;
             float bx = b.x + b.ux * sz * 0.5f, by = b.y + b.uy * sz * 0.5f;
             bulb(lit ? onP[b.color] : offP[b.color], bx, by, b.ux, b.uy, sz);
