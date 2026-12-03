@@ -35,13 +35,41 @@ public final class AlcTheme {
     public static final Color ACCENT_DEEP = new Color(40, 132, 34);
     /** Text drawn on top of the accent colour */
     public static final Color ON_ACCENT = new Color(14, 18, 14);
-    static final Color TEXT = new Color(222, 222, 228);
-    static final Color TEXT_DIM = new Color(150, 150, 160);
-    static final Color BG = new Color(30, 30, 34);
-    static final Color PANEL = new Color(40, 40, 45);
-    static final Color PANEL_2 = new Color(48, 48, 54);
-    static final Color LINE = new Color(64, 64, 72);
-    static final Color FIELD = new Color(24, 24, 27);
+    // Neutral greys, a step lighter, like Resolume's panels
+    static final Color TEXT = new Color(218, 218, 218);
+    static final Color TEXT_DIM = new Color(158, 158, 158);
+    static final Color BG = new Color(33, 33, 33);
+    static final Color PANEL = new Color(46, 46, 46);
+    static final Color PANEL_2 = new Color(58, 58, 58);
+    static final Color LINE = new Color(72, 72, 72);
+    static final Color FIELD = new Color(26, 26, 26);
+    /** The brush settings bar: a dark, greyed version of the green (like Resolume's highlighted rows) */
+    static final Color SUB_BAR = new Color(43, 72, 45);
+    static final Color SUB_BAR_2 = new Color(37, 63, 39);
+
+    // ---- font: Noto Sans (SIL Open Font License), close to Resolume's interface font
+    private static String fontName;
+
+    /** Alchemy's interface font at a size and style; Noto Sans when it loads, otherwise the system sans */
+    static java.awt.Font font(int style, float size) {
+        if (fontName == null) {
+            fontName = "SansSerif";
+            try {
+                for (String f : new String[]{"NotoSans-Regular.ttf", "NotoSans-Bold.ttf"}) {
+                    java.io.InputStream in = AlcTheme.class.getResourceAsStream("/org/alchemy/data/fonts/" + f);
+                    if (in != null) {
+                        java.awt.Font ft = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, in);
+                        in.close();
+                        java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().registerFont(ft);
+                        fontName = ft.getFamily();
+                    }
+                }
+            } catch (Exception ex) {
+                fontName = "SansSerif";
+            }
+        }
+        return new java.awt.Font(fontName, style, Math.round(size));
+    }
 
     private AlcTheme() {
     }
@@ -105,6 +133,7 @@ public final class AlcTheme {
             put("ToolTip.background", PANEL_2);
             put("ToolTip.foreground", TEXT);
             UIManager.put("ToolTip.border", javax.swing.BorderFactory.createLineBorder(LINE));
+            UIManager.put("defaultFont", new javax.swing.plaf.FontUIResource(font(java.awt.Font.PLAIN, 12)));
             for (UIManager.LookAndFeelInfo info : UIManager.getInstalledLookAndFeels()) {
                 if ("Nimbus".equals(info.getName())) {
                     UIManager.setLookAndFeel(info.getClassName());
@@ -117,6 +146,7 @@ public final class AlcTheme {
                     paintMenus(UIManager.getLookAndFeelDefaults());
                     // Nimbus pads buttons a lot; Alchemy's toolbar wants them snug
                     javax.swing.UIDefaults d = UIManager.getLookAndFeelDefaults();
+                    d.put("defaultFont", new javax.swing.plaf.FontUIResource(font(java.awt.Font.PLAIN, 12)));
                     d.put("Button.contentMargins", new javax.swing.plaf.InsetsUIResource(2, 3, 2, 3));
                     d.put("ToggleButton.contentMargins", new javax.swing.plaf.InsetsUIResource(2, 3, 2, 3));
                     return true;
@@ -128,11 +158,11 @@ public final class AlcTheme {
         return false;
     }
 
-    /** Flat dark menus with a purple highlight (Nimbus paints these itself, ignoring setBackground) */
+    /** Flat dark menus with a green highlight (Nimbus paints these itself, ignoring setBackground) */
     private static void paintMenus(javax.swing.UIDefaults d) {
         javax.swing.Painter<javax.swing.JComponent> panel = fill(PANEL, null);
         javax.swing.Painter<javax.swing.JComponent> popup = fill(PANEL_2, LINE);
-        javax.swing.Painter<javax.swing.JComponent> hover = fill(ACCENT, null);
+        javax.swing.Painter<javax.swing.JComponent> hover = fill(ACCENT_DEEP, null);
         d.put("MenuBar[Enabled].backgroundPainter", panel);
         d.put("MenuBar[Enabled].borderPainter", fill(PANEL, null));
         d.put("MenuBar:Menu[Selected].backgroundPainter", hover);

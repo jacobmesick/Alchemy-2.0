@@ -349,6 +349,15 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         });
         viewMenu.add(dockItem);
 
+        viewMenu.add(new JSeparator());
+        javax.swing.JMenuItem paletteItem = new javax.swing.JMenuItem("Colour Palette...");
+        paletteItem.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcPaletteWindow.open();
+            }
+        });
+        viewMenu.add(paletteItem);
         this.add(viewMenu);
 
         //////////////////////////////////////////////////////////////

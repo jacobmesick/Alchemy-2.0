@@ -136,19 +136,19 @@ public interface AlcConstants {
     // FONTS 
     //////////////////////////////////////////////////////////////
     /** Font - Sanserif plain 9pt */
-    static final Font FONT_SMALLER = new Font("sansserif", Font.PLAIN, 9);
+    static final Font FONT_SMALLER = AlcTheme.font(Font.PLAIN, 9);
     /** Font - Sanserif plain 10pt */
-    static final Font FONT_SMALL = new Font("sansserif", Font.PLAIN, 10);
+    static final Font FONT_SMALL = AlcTheme.font(Font.PLAIN, 10);
     /** Font - Sanserif plain 11pt */
-    static final Font FONT_MEDIUM = new Font("sansserif", Font.PLAIN, 11);
+    static final Font FONT_MEDIUM = AlcTheme.font(Font.PLAIN, 11);
     /** Font - Sanserif plain 12pt */
-    static final Font FONT_LARGE = new Font("sansserif", Font.PLAIN, 12);
+    static final Font FONT_LARGE = AlcTheme.font(Font.PLAIN, 12);
     /** Font - Sanserif bold 10pt */
-    static final Font FONT_SMALL_BOLD = new Font("sansserif", Font.BOLD, 10);
+    static final Font FONT_SMALL_BOLD = AlcTheme.font(Font.BOLD, 10);
     /** Font - Sanserif bold 11pt */
-    static final Font FONT_MEDIUM_BOLD = new Font("sansserif", Font.BOLD, 11);
+    static final Font FONT_MEDIUM_BOLD = AlcTheme.font(Font.BOLD, 11);
     /** Font - Sanserif bold 12pt */
-    static final Font FONT_LARGE_BOLD = new Font("sansserif", Font.BOLD, 12);
+    static final Font FONT_LARGE_BOLD = AlcTheme.font(Font.BOLD, 12);
     //
 
     //////////////////////////////////////////////////////////////
@@ -157,15 +157,15 @@ public interface AlcConstants {
     /** UI background color */
     static final Color COLOR_UI_BG = AlcTheme.pick(new Color(225, 225, 225), AlcTheme.PANEL);
     /** UI gradient background start color */
-    static final Color COLOR_UI_START = AlcTheme.pick(new Color(235, 235, 235, 240), new Color(44, 44, 50, 250));
+    static final Color COLOR_UI_START = AlcTheme.pick(new Color(235, 235, 235, 240), new Color(52, 52, 52, 250));
     /** UI gradient background end color */
-    static final Color COLOR_UI_END = AlcTheme.pick(new Color(215, 215, 215, 240), new Color(34, 34, 39, 250));
+    static final Color COLOR_UI_END = AlcTheme.pick(new Color(215, 215, 215, 240), new Color(42, 42, 42, 250));
     /** UI line color */
     static final Color COLOR_UI_LINE = AlcTheme.pick(new Color(140, 140, 140), AlcTheme.LINE);
     /** UI line alpha color - 50% Alpha for soft corners */
-    static final Color COLOR_UI_LINE_ALPHA = AlcTheme.pick(new Color(140, 140, 140, 128), new Color(64, 64, 72, 128));
+    static final Color COLOR_UI_LINE_ALPHA = AlcTheme.pick(new Color(140, 140, 140, 128), new Color(72, 72, 72, 128));
     /** UI highlight color */
     static final Color COLOR_UI_HIGHLIGHT = AlcTheme.pick(new Color(231, 231, 231), AlcTheme.PANEL_2);
     /** UI box color - used for the CheckBox Boxes */
-    static final Color COLOR_UI_BOX = AlcTheme.pick(new Color(190, 190, 190), new Color(80, 80, 90));
+    static final Color COLOR_UI_BOX = AlcTheme.pick(new Color(190, 190, 190), new Color(92, 92, 92));
 }

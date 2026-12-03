@@ -56,6 +56,39 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     /** Alchemy 2.0: the Create menu items, so presets can switch brush from MIDI */
     private final java.util.List<AlcRadioButtonMenuItem> createMenuItems = new java.util.ArrayList<AlcRadioButtonMenuItem>();
 
+    /** Alchemy 2.0: show the current brush on the Create button and tick it in the menu */
+    void createChanged() {
+        if (createButton == null || Alchemy.plugins == null) {
+            return;
+        }
+        int cur = Alchemy.plugins.currentCreate;
+        if (cur < 0 || cur >= Alchemy.plugins.creates.length) {
+            return;
+        }
+        AlcModule m = Alchemy.plugins.creates[cur];
+        javax.swing.ImageIcon icon = AlcUtil.getImageIcon(m.getIconUrl());
+        if (icon != null && icon.getIconWidth() > 0) {
+            // the brush's own icon, with the little menu arrow the Create icon had
+            int w = Math.max(28, icon.getIconWidth() + 6), h = Math.max(24, icon.getIconHeight());
+            java.awt.image.BufferedImage im = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = im.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            icon.paintIcon(null, g, 0, (h - icon.getIconHeight()) / 2);
+            g.setColor(AlcTheme.pick(new Color(70, 70, 70), AlcTheme.TEXT));
+            g.fillPolygon(new int[]{w - 6, w - 1, w - 3}, new int[]{h - 6, h - 6, h - 3}, 3);
+            g.dispose();
+            createButton.setIcon(new javax.swing.ImageIcon(im));
+            createButton.setRolloverIcon(null);
+            createButton.setPressedIcon(null);
+        }
+        createButton.setToolTipText("Create: " + m.getName() + " - click to choose another brush");
+        for (AlcRadioButtonMenuItem item : createMenuItems) {
+            if (item.getIndex() == cur && !item.isSelected()) {
+                item.setSelected(true);
+            }
+        }
+    }
+
     /** Select a Create module, as if chosen from the Create menu */
     void selectCreate(int index) {
         if (Alchemy.plugins.currentCreate == index) {
@@ -387,6 +420,16 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         //total top margin is 8 - 2 by Jpanel, 6 here
         swatchMenuButton.setBorder(BorderFactory.createEmptyBorder(6, 5, 0, 5));
         swatchTools.add(swatchMenuButton);
+        // Alchemy 2.0: the colour palette window
+        AlcButton paletteButton = new AlcButton(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcPaletteWindow.open();
+            }
+        });
+        paletteButton.setup("Palette", "Open your colour palette: click a colour to draw with it, edit and save palettes", AlcUtil.getUrlPath("palette-window.png"));
+        paletteButton.setBorder(BorderFactory.createEmptyBorder(6, 5, 0, 5));
+        swatchTools.add(paletteButton);
         swatchTools.add(new AlcSeparator());
         
         //////////////////////////////////////////////////////////////
@@ -880,6 +923,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         }
 
         toolBar.add(createButton);
+        createChanged();
 
 
         //////////////////////////////////////////////////////////////
@@ -1791,6 +1835,13 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     public void refreshRClickPicker(){
         rClickPicker.refreshRClick();
     }
+    @Override
+    void refreshSwatch() {
+        swatchColorButton.refresh();
+        setSwatchLRButtons();
+        setRemoveColorButton();
+    }
+
     /** Alchemy 2.0: give the toolbar the window's layered pane, for the bottom colour bar */
     void installBottomBar(JLayeredPane host) {
         bottomHost = host;

@@ -20,6 +20,7 @@
 package org.alchemy.core;
 
 import java.awt.Component;
+import java.awt.Point;
 import javax.swing.*;
 import javax.swing.event.*;
 import javax.swing.border.Border;
@@ -51,6 +52,19 @@ class AlcPopupMenu extends JPopupMenu implements AlcConstants {
 
     @Override
     public void show(Component invoker, int x, int y) {
+        // Alchemy 2.0: menus in the bottom colour bar open upwards, inside the window
+        javax.swing.JRootPane root = javax.swing.SwingUtilities.getRootPane(invoker);
+        if (root != null && invoker != null) {
+            int h = getPreferredSize().height;
+            Point at = javax.swing.SwingUtilities.convertPoint(invoker, x, y, root);
+            if (at.y + h > root.getHeight() && at.y > root.getHeight() / 2) {
+                y = -h;
+                Point top = javax.swing.SwingUtilities.convertPoint(invoker, x, y, root);
+                if (top.y < 0) {
+                    y -= top.y;
+                }
+            }
+        }
         super.show(invoker, x, y);
         // Get rid of the window shadow on Mac
         if (Alchemy.OS == OS_MAC) {

@@ -362,6 +362,10 @@ class AlcPlugins implements AlcConstants {
             creates[i].setLoaded(true);
             creates[i].setup();
         }
+        // Alchemy 2.0: the toolbar's Create button shows the brush in use
+        if (Alchemy.toolBar instanceof AlcToolBar) {
+            ((AlcToolBar) Alchemy.toolBar).createChanged();
+        }
     }
 
     /** Add an affect to the current affect array to be processed

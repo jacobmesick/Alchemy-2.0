@@ -103,6 +103,14 @@ class AlcCheckBoxMenuItem extends JCheckBoxMenuItem implements AlcShortcutInterf
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
+        // Alchemy 2.0: the brush / affect in use gets a green band
+        if (this.getState() && moduleType >= 0) {
+            java.awt.Graphics2D hg = (java.awt.Graphics2D) g;
+            hg.setColor(new java.awt.Color(AlcTheme.ACCENT.getRed(), AlcTheme.ACCENT.getGreen(), AlcTheme.ACCENT.getBlue(), 60));
+            hg.fillRect(0, 0, getWidth(), getHeight());
+            hg.setColor(AlcTheme.ACCENT);
+            hg.fillRect(0, 0, 3, getHeight());
+        }
         if (Alchemy.OS != OS_LINUX && !Alchemy.OS_IS_VISTA) {
             if (!this.getState()) {
                 g.setColor(AlcToolBar.COLOR_UI_BOX);
