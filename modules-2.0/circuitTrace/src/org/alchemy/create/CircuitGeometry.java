@@ -243,6 +243,11 @@ public class CircuitGeometry {
      * @param chance 0..1 how often a dogleg appears
      */
     public static Built jogs(List<Point2D.Double> pts, double[] runW, boolean[] hard, long seed, double chance, double sc) {
+        return jogs(pts, runW, hard, seed, chance, sc, 1);
+    }
+
+    /** @param size how big each 45 degree step is (1 = normal, 0.3 = small) */
+    public static Built jogs(List<Point2D.Double> pts, double[] runW, boolean[] hard, long seed, double chance, double sc, double size) {
         Built b = new Built();
         List<Double> w = new ArrayList<Double>();
         List<Boolean> h = new ArrayList<Boolean>();
@@ -257,7 +262,7 @@ public class CircuitGeometry {
                 java.util.Random r = new java.util.Random(seed * 7919L + i * 104729L);
                 double s = sc * (1 + r.nextDouble() * 4);
                 while (true) {
-                    double step = sc * (0.8 + r.nextDouble() * 1.6);       // sideways = along, so 45 degrees
+                    double step = Math.max(1.5, sc * (0.8 + r.nextDouble() * 1.6) * size);       // sideways = along, so 45 degrees
                     double plateau = sc * (1 + r.nextDouble() * 5);
                     double gapAfter = sc * (2 + r.nextDouble() * 9);
                     boolean take = r.nextDouble() < chance;
@@ -355,6 +360,48 @@ public class CircuitGeometry {
      */
     public static GeneralPath outline(List<Point2D.Double> pts, double[] runWidths, boolean[] hard,
             int corner, int pad, double padScale) {
+        return outline(pts, runWidths, hard, corner, pad, padScale, 0, 0, 0);
+    }
+
+    /**
+     * Where the random cuts go along one run: pairs of [start, end] distances.
+     * Seeded per run, so they stay put while the stroke grows.
+     */
+    static double[] gaps(long seed, int run, double len, double chance, double sc) {
+        if (chance <= 0) {
+            return new double[0];
+        }
+        java.util.Random r = new java.util.Random(seed * 2654435761L + run * 40503L);
+        double[] out = new double[16];
+        int n = 0;
+        double s = sc * (2 + r.nextDouble() * 6);
+        while (true) {
+            double g = sc * (1 + r.nextDouble() * 3);            // length of the empty cut
+            double next = sc * (3 + r.nextDouble() * 14);
+            boolean take = r.nextDouble() < chance;
+            if (s + g > len - sc * 1.5) {
+                break;
+            }
+            if (take) {
+                if (n + 2 > out.length) {
+                    out = java.util.Arrays.copyOf(out, out.length * 2);
+                }
+                out[n++] = s;
+                out[n++] = s + g;
+                s += g;
+            }
+            s += next;
+        }
+        return java.util.Arrays.copyOf(out, n);
+    }
+
+    /**
+     * @param gapSeed   seed for the cuts
+     * @param gapChance 0..1 how often a run is cut
+     * @param sc        stroke scale (sizes the cuts)
+     */
+    public static GeneralPath outline(List<Point2D.Double> pts, double[] runWidths, boolean[] hard,
+            int corner, int pad, double padScale, long gapSeed, double gapChance, double sc) {
         GeneralPath gp = new GeneralPath(GeneralPath.WIND_NON_ZERO, pts.size() * 12 + 40);
         if (pts.size() == 1) {
             double w = runWidths.length > 0 ? runWidths[0] : 4;
@@ -374,9 +421,20 @@ public class CircuitGeometry {
             // sharp corners: extend runs by half their width so turns close into crisp corners
             double extA = (corner == CORNER_SHARP && i > 0) ? w / 2 : 0;
             double extB = (corner == CORNER_SHARP && i < runs - 1) ? w / 2 : 0;
-            double ax = a.x - ux * extA, ay = a.y - uy * extA;
-            double bx = b.x + ux * extB, by = b.y + uy * extB;
-            poly(gp, new double[]{ax + nx, ay + ny, bx + nx, by + ny, bx - nx, by - ny, ax - nx, ay - ny});
+            // the run, minus any random cuts: draw the pieces between them
+            double[] cut = gaps(gapSeed, i, len, gapChance, sc);
+            double from = -extA;
+            for (int k = 0; k <= cut.length; k += 2) {
+                double to = k < cut.length ? cut[k] : len + extB;
+                if (to > from) {
+                    double ax = a.x + ux * from, ay = a.y + uy * from;
+                    double bx = a.x + ux * to, by = a.y + uy * to;
+                    poly(gp, new double[]{ax + nx, ay + ny, bx + nx, by + ny, bx - nx, by - ny, ax - nx, ay - ny});
+                }
+                if (k < cut.length) {
+                    from = cut[k + 1];
+                }
+            }
         }
         // corner joints
         for (int i = 1; i < pts.size() - 1; i++) {

@@ -45,6 +45,8 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
     private boolean spectrum = false; // parallel lines in shifting colours (subway style)
     private boolean pressurePads = true;
     private int jog = 35;             // 0..100 how often runs get a 45 degree dogleg
+    private int jogSize = 30;         // 1..100 size of each 45 degree step (50 = original)
+    private int cuts = 30;            // 0..100 random empty gaps in the lines
     private int bits = 25;            // 0..100 tiny rectangles along the trace
     private int pulse = 40;           // 0..100 thickness pumps with bass and kicks
     private int shake = 25;           // 0..100 traces jitter on kicks and hats
@@ -56,7 +58,7 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
         double[] w;
         boolean[] hard;
         long seed;
-        int corner, pad, jog, bits;
+        int corner, pad, jog, jogSize, cuts, bits;
         double gap, scale;
         final List<AlcShape> shapes = new ArrayList<AlcShape>();
         final Random shakeRng = new Random();
@@ -214,6 +216,18 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
                 jog = v;
             }
         }));
+        subToolBarSection.add(AlcSubControls.slider("Jog Size", "How big each 45 degree step is: small nicks to big doglegs", 1, 100, jogSize, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                jogSize = v;
+            }
+        }));
+        subToolBarSection.add(AlcSubControls.slider("Gaps", "Random empty cuts in the lines", 0, 100, cuts, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                cuts = v;
+            }
+        }));
         subToolBarSection.add(AlcSubControls.slider("Bits", "Tiny rectangles along the trace, like parts on a circuit board", 0, 100, bits, new AlcSubControls.Setter() {
 
             public void set(int v) {
@@ -286,6 +300,8 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
         t.corner = corner;
         t.pad = pad;
         t.jog = jog;
+        t.jogSize = jogSize;
+        t.cuts = cuts;
         t.bits = bits;
         t.gap = gap;
         t.scale = Math.max(3, width);
@@ -360,7 +376,7 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
      * @param side   sideways shake (keeps every angle at 45/90 degrees)
      */
     private void build(Trace t, double mul, double dx, double dy, double side) {
-        CircuitGeometry.Built b = CircuitGeometry.jogs(t.pts, t.w, t.hard, t.seed, t.jog / 100.0, t.scale);
+        CircuitGeometry.Built b = CircuitGeometry.jogs(t.pts, t.w, t.hard, t.seed, t.jog / 100.0, t.scale, t.jogSize / 50.0);
         double[] w = b.w;
         if (mul != 1) {
             w = new double[b.w.length];
@@ -384,7 +400,8 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
         for (int i = 0; i < n; i++) {
             double off = (i - (n - 1) / 2.0) * spacing + side * (i % 2 == 0 ? 1 : -0.6);
             List<Point2D.Double> line = CircuitGeometry.offset(pts, off);
-            GeneralPath gp = CircuitGeometry.outline(line, w, b.hard, t.corner, t.pad, 2.2);
+            GeneralPath gp = CircuitGeometry.outline(line, w, b.hard, t.corner, t.pad, 2.2,
+                    t.seed + i * 131L, t.cuts / 100.0, t.scale);
             CircuitGeometry.bits(gp, line, w, t.seed + i * 977L, t.bits / 20.0, t.scale);
             t.shapes.get(i).setPath(gp);
         }
