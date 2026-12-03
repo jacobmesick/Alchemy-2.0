@@ -20,7 +20,7 @@ import javax.sound.midi.ShortMessage;
 import javax.sound.midi.Synthesizer;
 
 /**
- * Shared MIDI input for Alchemy 2.0. Opens every MIDI controller once and passes
+ * Shared MIDI input for Kinseam. Opens every MIDI controller once and passes
  * buttons (notes) and knobs/faders (CC) to listeners, so modules don't each grab
  * the device. A control is identified by an int "id": notes are 0-127, CCs are
  * 1000 + CC number. {@link #describe(int)} turns an id into text.

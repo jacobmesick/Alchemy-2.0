@@ -9,7 +9,7 @@
 package org.alchemy.core;
 
 /**
- * Audio engine v2 analysis (Alchemy 2.0): FFT spectrum, eight EQ bands,
+ * Audio engine v2 analysis (Kinseam): FFT spectrum, eight EQ bands,
  * the raw waveform, kick/snare/hi-hat transients and pitch.
  * Fed by {@link AlcAudio} on the audio thread; read from any thread.
  */

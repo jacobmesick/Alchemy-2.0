@@ -23,7 +23,7 @@ import javax.swing.event.MenuEvent;
 import javax.swing.event.MenuListener;
 
 /**
- * Background textures for Alchemy 2.0. Any PNG or JPG in the "textures" folder
+ * Background textures for Kinseam. Any PNG or JPG in the "textures" folder
  * (next to the "shapes" folder) appears in View > Textures; the chosen one is
  * scaled to cover the canvas. Drop your own images in that folder - the menu
  * re-reads it every time it opens.

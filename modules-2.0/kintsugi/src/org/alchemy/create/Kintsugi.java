@@ -1,5 +1,5 @@
 /*
- * Kintsugi - a module for Alchemy 2.0 (http://al.chemy.org)
+ * Kintsugi - a module for Kinseam (http://al.chemy.org)
  *
  * Draw a stroke and it becomes a crack repaired with gold, the Japanese art of
  * mending broken pottery: a jagged seam that swells and thins, with smaller

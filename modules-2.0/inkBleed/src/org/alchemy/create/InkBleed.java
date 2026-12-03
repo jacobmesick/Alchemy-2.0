@@ -1,5 +1,5 @@
 /*
- * Ink Bleed - a watercolour / ink module for Alchemy 2.0 (http://al.chemy.org)
+ * Ink Bleed - a watercolour / ink module for Kinseam (http://al.chemy.org)
  *
  * Every stroke is a wash of paint made from many faint, slightly different
  * layers (the way real watercolour builds up). While it is wet the pigment

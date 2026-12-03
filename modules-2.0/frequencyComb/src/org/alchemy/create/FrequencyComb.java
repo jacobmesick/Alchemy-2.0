@@ -1,5 +1,5 @@
 /*
- * Frequency Comb - a module for Alchemy 2.0 (http://al.chemy.org)
+ * Frequency Comb - a module for Kinseam (http://al.chemy.org)
  *
  * Draw a stroke and it becomes a live spectrum analyser bent along your line:
  * teeth stand out from the stroke, bass at the start and treble at the end,

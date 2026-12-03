@@ -326,7 +326,7 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         unloadBackgroundImageItem.setEnabled(false);
 
         viewMenu.add(unloadBackgroundImageItem);
-        // Alchemy 2.0: textures folder
+        // Kinseam: textures folder
         viewMenu.add(AlcTextures.createMenu());
 
         this.add(viewMenu);

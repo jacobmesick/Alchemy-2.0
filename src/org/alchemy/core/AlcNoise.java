@@ -9,7 +9,7 @@
 package org.alchemy.core;
 
 /**
- * Improved Perlin noise (Ken Perlin, 2002) for Alchemy 2.0 brushes:
+ * Improved Perlin noise (Ken Perlin, 2002) for Kinseam brushes:
  * smooth random values from -1 to 1 that change gently over space and time.
  */
 public final class AlcNoise {

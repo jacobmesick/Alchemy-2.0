@@ -45,7 +45,7 @@ public class AlcToolBarSubSection {
     private AlcSubButton titleButton;
     private final int titleButtonWidth;
 
-    /** Alchemy 2.0: every section, so presets can find a module's controls */
+    /** Kinseam: every section, so presets can find a module's controls */
     private static final java.util.List<AlcToolBarSubSection> ALL = new java.util.concurrent.CopyOnWriteArrayList<AlcToolBarSubSection>();
 
     static AlcToolBarSubSection forModule(AlcModule m) {

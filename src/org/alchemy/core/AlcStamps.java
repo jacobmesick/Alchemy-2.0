@@ -19,7 +19,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Stamp shapes for Alchemy 2.0 brushes, read from the "shapes" folder:
+ * Stamp shapes for Kinseam brushes, read from the "shapes" folder:
  * every path in a PDF is its own stamp (Alchemy's usual rule) and every SVG
  * file is one stamp (all of its elements together). Stamps are centred on 0,0
  * and scaled so their larger side is 1, ready to be transformed into place.

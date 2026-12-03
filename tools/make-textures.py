@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate Alchemy 2.0's starter background textures into ../textures.
+"""Generate Kinseam's starter background textures into ../textures.
 
     python3 tools/make-textures.py
 

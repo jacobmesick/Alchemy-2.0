@@ -113,7 +113,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     /** Pen down or up */
     private boolean penDown = false;
 
-    /** Alchemy 2.0: is the pen (or a replayed stroke) down right now */
+    /** Kinseam: is the pen (or a replayed stroke) down right now */
     boolean isPenDownNow() {
         return penDown;
     }
@@ -280,7 +280,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             // Paint background.
             g2.setColor(new Color(bgColor.getRed(), bgColor.getGreen(), bgColor.getBlue()));
             g2.fillRect(0, 0, w, h);
-            // Alchemy 2.0: live video behind the strokes, scaled to cover the canvas
+            // Kinseam: live video behind the strokes, scaled to cover the canvas
             java.awt.image.BufferedImage live = liveBackground;
             if (live == null && layerMode() && imageDisplay && image != null) {
                 // layer mode: the texture is not inside the stroke layer, paint it here
@@ -368,7 +368,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     // CANVAS FUNCTIONALITY
     //////////////////////////////////////////////////////////////
     /** Redraw the canvas */
-    /** Alchemy 2.0: counts full redraws, so outputs (Spout) know shapes changed in place */
+    /** Kinseam: counts full redraws, so outputs (Spout) know shapes changed in place */
     volatile int fullRedraws = 0;
 
     public void redraw() {
@@ -1441,7 +1441,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @return
      */
     Image renderCanvas(boolean vectorMode) {
-        // Alchemy 2.0: with live video behind the canvas, keep the strokes on a transparent layer
+        // Kinseam: with live video behind the canvas, keep the strokes on a transparent layer
         return renderCanvas(vectorMode, layerMode(), 1, -1, -1);
     }
 
@@ -1456,7 +1456,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         return renderCanvas(vectorMode, transparent || layerMode(), 1, -1, -1);
     }
 
-    /** Alchemy 2.0: live video (Spout input) drawn behind the strokes, or null */
+    /** Kinseam: live video (Spout input) drawn behind the strokes, or null */
     private volatile java.awt.image.BufferedImage liveBackground;
 
     /** Show a new video frame behind the canvas (null to stop). Only repaints - the strokes are not re-rendered. */
@@ -1476,7 +1476,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     }
 
     /**
-     * Alchemy 2.0: keep the strokes on their own transparent layer (background,
+     * Kinseam: keep the strokes on their own transparent layer (background,
      * texture and live video are painted underneath at screen time). Used with
      * Spout input and transparent Spout output, so neither needs its own render.
      */
@@ -1499,7 +1499,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         return canvasImage;
     }
 
-    // ---------------------------------------------- Alchemy 2.0 frame clock
+    // ---------------------------------------------- Kinseam frame clock
     private volatile boolean frameDirty = false;
     private javax.swing.Timer frameClock;
     private long nextFrameAt = 0;
@@ -1556,7 +1556,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     private boolean reuseBuffers = true;
 
-    // ---------------------------------------------- Alchemy 2.0 cached base layer
+    // ---------------------------------------------- Kinseam cached base layer
     /** true only while the frame clock renders: lets the render reuse the base layer */
     private boolean useBase = false;
     /** strokes 0..baseCount-1, already drawn into baseImage (they have stopped changing) */
@@ -1578,7 +1578,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         return c;
     }
 
-    // ---------------------------------------------- Alchemy 2.0 cached runs
+    // ---------------------------------------------- Kinseam cached runs
     /** A run of settled strokes above a changing one, drawn once into a cropped picture */
     private static final class RunLayer {
 
@@ -1853,7 +1853,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         gc = ge.getDefaultScreenDevice().getDefaultConfiguration();
         BufferedImage buffImage;
         if (scale == 1 && reuseBuffers) {
-            // Alchemy 2.0: reuse buffers for the on-screen canvas instead of allocating every frame
+            // Kinseam: reuse buffers for the on-screen canvas instead of allocating every frame
             buffImage = reusable(width, height, transparent);
         } else if (transparent) {
             buffImage = gc.createCompatibleImage(width, height, Transparency.TRANSLUCENT);
@@ -2332,7 +2332,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             g2.dispose();
         }
 
-        /** Alchemy 2.0: draw shapes from..to-1 of a list (the original per-shape drawing code) */
+        /** Kinseam: draw shapes from..to-1 of a list (the original per-shape drawing code) */
         void paintShapes(Graphics2D g2, java.util.List list, int from, int to, PdfContentByte cb) {
                 for (int i = from; i < to; i++) {
                     AlcShape currentShape = (AlcShape) list.get(i);
@@ -2368,7 +2368,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 }
         }
 
-        /** Alchemy 2.0: guides, as drawn at the end of a full paint */
+        /** Kinseam: guides, as drawn at the end of a full paint */
         void paintGuides(Graphics2D g2) {
             if (Alchemy.canvas.isGuideEnabled()) {
                 for (int i = 0; i < Alchemy.canvas.guideShapes.size(); i++) {
@@ -2389,7 +2389,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
         }
 
-        /** Alchemy 2.0: background parts (colour, PDF page, image) and quality hints */
+        /** Kinseam: background parts (colour, PDF page, image) and quality hints */
         PdfContentByte paintBackground(Graphics2D g2) {
             width = Alchemy.canvas.getWidth();
             height = Alchemy.canvas.getHeight();

@@ -12,7 +12,7 @@ import java.awt.geom.GeneralPath;
 import java.util.Arrays;
 
 /**
- * Voronoi cells for Alchemy 2.0 brushes. Each cell is found by clipping a box
+ * Voronoi cells for Kinseam brushes. Each cell is found by clipping a box
  * with the half-planes between its seed and the nearby seeds, nearest first, and
  * stopping once no further seed can reach the cell - fast enough to recompute
  * a few hundred cells every frame.

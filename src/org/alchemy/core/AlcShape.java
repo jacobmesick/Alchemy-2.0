@@ -36,10 +36,10 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     //////////////////////////////////////////////////////////////
     /** The main path stored as a GeneralPath */
     GeneralPath path;
-    /** Alchemy 2.0: bumped by every setter, so the canvas knows which strokes changed */
+    /** Kinseam: bumped by every setter, so the canvas knows which strokes changed */
     transient int changes = 0;
 
-    /** Alchemy 2.0: call after changing the path in place (without setPath) */
+    /** Kinseam: call after changing the path in place (without setPath) */
     public void touch() {
         changes++;
     }
@@ -552,7 +552,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param color The color
      */
     public void setColor(Color color) {
-        // Alchemy 2.0: skip no-op updates, so unchanged strokes stay in the render cache
+        // Kinseam: skip no-op updates, so unchanged strokes stay in the render cache
         // (and no new Color is allocated every animation step)
         if (this.color != null && this.color.getAlpha() == alpha
                 && (this.color.getRGB() & 0xFFFFFF) == (color.getRGB() & 0xFFFFFF)) {

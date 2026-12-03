@@ -1,12 +1,19 @@
-# Alchemy 2.0 (community edition)
+# Kinseam
 
-A community continuation of **Alchemy**, the experimental open drawing project created by
+*A live drawing instrument, mended from Alchemy.*
+
+Kinseam is a continuation of **Alchemy**, the experimental open drawing project created by
 **Karl D.D. Willis** and **Jacob Hina** ([al.chemy.org](http://al.chemy.org),
 [original repository](https://github.com/karldd/Alchemy)). The original project is no longer
-maintained; this edition picks it up with a focus on **live visuals and performance**.
-It is not an official release from the original authors.
+maintained; Kinseam picks it up with a focus on **live visuals and performance**: music-reactive
+brushes, MIDI control and Spout output to Resolume and friends. It is not an official release
+from the original authors.
 
-## What's new in 2.0
+**The name:** in *kintsugi*, broken pottery is mended with gold, so the repairs become the most
+beautiful part. Alchemy chased gold too. Kinseam is an old instrument rebuilt plank by plank,
+its new seams left showing in gold. (Earlier builds of this fork were called "Alchemy 2.0". The Spout sender is still named "Alchemy" so existing Resolume setups keep working.)
+
+## What Kinseam adds to Alchemy
 
 - **Spout output** built in: the toolbar's *Spout* button sends the canvas live to Resolume,
   TouchDesigner, OBS (Spout plugin) and other Spout apps on Windows. Right-click for options:
@@ -30,13 +37,13 @@ It is not an official release from the original authors.
 
 Requires a JDK (8 or newer, compiled for Java 8).
 
-    ./build.sh                                  # -> dist/Alchemy2.jar (runnable, libraries bundled)
+    ./build.sh                                  # -> dist/Kinseam.jar (runnable, libraries bundled)
     ./build-module.sh modules-2.0/pulseDots out # -> out/org.alchemy.create.pulseDots-1.0.0.zip
 
 Run from a folder that contains `modules/` (module zips) and `lib/` (native DLLs: the jpen
 tablet libraries and `spoutbridge.dll` for Spout):
 
-    javaw -Djava.library.path=lib -jar Alchemy2.jar
+    javaw -Djava.library.path=lib -jar Kinseam.jar
 
 The Spout bridge is a small JNI wrapper around the official
 [Spout SDK](https://github.com/leadedge/Spout2) (SpoutDX sender); Java side in
@@ -46,7 +53,7 @@ The Spout bridge is a small JNI wrapper around the official
 
 Alchemy was initiated by Karl D.D. Willis and Jacob Hina, with many contributors (see below).
 Copyright 2007-2010 Karl D.D. Willis. Released under the GNU General Public License v3; see
-[LICENSE.md](LICENSE.md). Alchemy 2.0 changes are released under the same licence.
+[LICENSE.md](LICENSE.md). Kinseam's changes are released under the same licence.
 
 ----
 
@@ -120,7 +127,7 @@ Information on how to write a module to extend Alchemy can be found in the [modu
 ### Javadocs
 The Alchemy API documentation can be found in the [javadocs folder](javadocs).
 
-## Performing live (Alchemy 2.0)
+## Performing live
 
 - **MIDI learn** - right-click any brush slider, toggle or button > Learn MIDI, then move a knob or press a pad
 - **Presets** - toolbar > Presets: save / load brush settings, learn a MIDI pad per preset

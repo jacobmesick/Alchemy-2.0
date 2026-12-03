@@ -30,7 +30,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 /**
- * MIDI learn for every control in Alchemy 2.0's sub-toolbar: right-click any
+ * MIDI learn for every control in Kinseam's sub-toolbar: right-click any
  * brush slider, toggle or button, choose Learn MIDI and move a knob, fader or
  * pad. Knobs and faders set sliders; pads and buttons flip toggles and press
  * buttons. Mappings are remembered, and work even while another brush is

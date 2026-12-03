@@ -1,4 +1,4 @@
-Alchemy 2.0 textures
+Kinseam textures
 
 Any PNG or JPG in this folder shows up in View > Textures and is stretched to
 cover the canvas as a background. Add your own images here - the menu re-reads

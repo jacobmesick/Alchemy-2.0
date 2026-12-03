@@ -14,7 +14,7 @@ import java.util.prefs.Preferences;
 import javax.swing.SwingUtilities;
 
 /**
- * Live -> Bake for Alchemy 2.0.
+ * Live -> Bake for Kinseam.
  *
  * "Live" modules keep their strokes moving with the music (Performance). Freeze
  * tells every live module to bake what is on the canvas right now into ordinary,

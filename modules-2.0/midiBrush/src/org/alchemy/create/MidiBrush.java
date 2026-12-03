@@ -117,7 +117,7 @@ public class MidiBrush extends AlcModule {
 
     // ---------------------------------------------------------------- MIDI
 
-    // Uses Alchemy 2.0's shared MIDI input (org.alchemy.core.AlcMidi) so the
+    // Uses Kinseam's shared MIDI input (org.alchemy.core.AlcMidi) so the
     // Freeze button and other brushes can use the same controller at once.
     private final org.alchemy.core.AlcMidi.Listener ccListener = new org.alchemy.core.AlcMidi.Listener() {
 

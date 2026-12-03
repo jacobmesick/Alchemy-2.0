@@ -13,7 +13,7 @@ import java.awt.event.ActionListener;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
-/** Small helpers so Alchemy 2.0 brushes can build their sub-toolbar in one line per control. */
+/** Small helpers so Kinseam brushes can build their sub-toolbar in one line per control. */
 public final class AlcSubControls {
 
     /** Receives a slider value, or 1/0 for a toggle. */

@@ -337,7 +337,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
             float t = trailLength > 1 ? Math.min(1f, st.age / (trailLength - 1)) : 1f;
             Color c = blend(t);
             float fade = fadeLength > 0 ? Math.min(1f, (trailLength - st.age) / fadeLength) : 1f;
-            // Alchemy 2.0: only touch strokes whose look actually changes this step
+            // Kinseam: only touch strokes whose look actually changes this step
             int fadeKey = Math.round(fade * 255);
             if (c.getRGB() == st.lastRgb && fadeKey == st.lastFade) {
                 continue;

@@ -21,7 +21,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.ThreadFactory;
 
 /**
- * Alchemy 2.0: multi-core stroke rendering.
+ * Kinseam: multi-core stroke rendering.
  *
  * Java2D draws on the CPU, one thread at a time. Here the frame is cut into
  * horizontal strips and each strip is drawn on its own core (every strip draws

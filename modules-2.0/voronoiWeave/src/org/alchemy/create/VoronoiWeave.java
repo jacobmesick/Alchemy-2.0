@@ -1,5 +1,5 @@
 /*
- * Voronoi Cellular Weave - a module for Alchemy 2.0 (http://al.chemy.org)
+ * Voronoi Cellular Weave - a module for Kinseam (http://al.chemy.org)
  *
  * Draw a stroke and it fills with a living cellular mesh - like cells under a
  * microscope, a leaf's veins or a honeycomb - that wobbles and breathes with

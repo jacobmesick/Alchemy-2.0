@@ -22,7 +22,7 @@ import javax.swing.JPopupMenu;
 import javax.swing.JToggleButton;
 
 /**
- * Brush presets for Alchemy 2.0 (toolbar > Presets): save the sliders and
+ * Brush presets for Kinseam (toolbar > Presets): save the sliders and
  * toggles of the current brush - and any affects that are on - under a name,
  * recall them from the menu or from a MIDI pad.
  */

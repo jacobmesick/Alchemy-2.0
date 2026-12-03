@@ -1,5 +1,5 @@
 /*
- * Harmonic Stipple & Grain - a module for Alchemy 2.0 (http://al.chemy.org)
+ * Harmonic Stipple & Grain - a module for Kinseam (http://al.chemy.org)
  *
  * Shade with dots, like pen-and-ink stippling. Draw a stroke and dots gather
  * around it - thickest along your line and thinning out to the edges - as the

@@ -96,7 +96,7 @@ final class AlcLayersPanel extends JDialog {
         fpsRow.add(fpsValue, BorderLayout.EAST);
         text.add(fpsRow);
         text.add(new JLabel("<html><small>Lower the cap (e.g. 30) to leave more of the computer for Resolume.</small></html>"));
-        // Alchemy 2.0: how many CPU cores draw the strokes
+        // Kinseam: how many CPU cores draw the strokes
         text.add(Box.createVerticalStrut(8));
         final int maxCores = AlcParallel.maxCores();
         final JLabel coresValue = new JLabel(AlcParallel.getCores() + " of " + maxCores);

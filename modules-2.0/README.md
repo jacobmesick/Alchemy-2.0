@@ -1,6 +1,6 @@
-# Alchemy 2.0 modules
+# Kinseam modules
 
-New brushes for Alchemy 2.0. Build one with:
+New brushes for Kinseam. Build one with:
 
     ./build-module.sh modules-2.0/<name> <output-folder>
 

@@ -1,5 +1,5 @@
 /*
- * Transient Stamp - a module for Alchemy 2.0 (http://al.chemy.org)
+ * Transient Stamp - a module for Kinseam (http://al.chemy.org)
  *
  * Every drum hit stamps a shape. Kick, snare and hi-hat each have their own
  * toggle; a harder hit makes a bigger stamp (Punch).

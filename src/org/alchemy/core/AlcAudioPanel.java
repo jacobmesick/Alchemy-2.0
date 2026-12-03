@@ -35,7 +35,7 @@ import javax.swing.Timer;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
-/** Settings and live meters for the shared audio engine (Alchemy 2.0). */
+/** Settings and live meters for the shared audio engine (Kinseam). */
 class AlcAudioPanel extends JDialog {
 
     private final AlcAudio audio = AlcAudio.get();

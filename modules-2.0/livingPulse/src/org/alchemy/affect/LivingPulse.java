@@ -1,5 +1,5 @@
 /*
- * Living Pulse - an Affect for Alchemy 2.0 (http://al.chemy.org)
+ * Living Pulse - an Affect for Kinseam (http://al.chemy.org)
  *
  * Turn it on in the Affect menu and every stroke you draw - with any brush -
  * breathes with the music: it swells with the bass, kicks outward on each beat,

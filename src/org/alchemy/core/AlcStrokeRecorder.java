@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Records a pen stroke for Alchemy 2.0 brushes and shows a faint guide line
+ * Records a pen stroke for Kinseam brushes and shows a faint guide line
  * while drawing. Call press / drag / release from the module's mouse handlers.
  */
 public final class AlcStrokeRecorder implements AlcConstants {

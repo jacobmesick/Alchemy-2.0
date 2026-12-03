@@ -1,5 +1,5 @@
 /*
- * Oscilloscope Ribbon - a module for Alchemy 2.0 (http://al.chemy.org)
+ * Oscilloscope Ribbon - a module for Kinseam (http://al.chemy.org)
  *
  * Draw a stroke and the raw audio waveform rides along it, like an
  * oscilloscope bent to your line.

@@ -1,5 +1,5 @@
 /*
- * Lightning - a module for Alchemy 2.0 (http://al.chemy.org)
+ * Lightning - a module for Kinseam (http://al.chemy.org)
  *
  * Draw a stroke and lightning strikes along it on the beat: a jagged, forking
  * bolt from where you started to where you finished, with a bright core and a

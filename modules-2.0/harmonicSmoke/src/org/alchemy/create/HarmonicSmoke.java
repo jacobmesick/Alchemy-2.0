@@ -1,5 +1,5 @@
 /*
- * Harmonic Smoke - a particle emitter for Alchemy 2.0 (http://al.chemy.org)
+ * Harmonic Smoke - a particle emitter for Kinseam (http://al.chemy.org)
  *
  * Draw a line (or click a point) and it becomes a smoke vent: puffs pour out
  * with the music, curl through drifting Perlin turbulence, grow and fade.

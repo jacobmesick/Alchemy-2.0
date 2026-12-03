@@ -2,7 +2,7 @@
  *  This file is part of the Alchemy project - http://al.chemy.org
  *
  *  Copyright (c) 2007-2010 Karl D.D. Willis
- *  Kaleidoscope added for Alchemy 2.0 (community edition)
+ *  Kaleidoscope added for Kinseam (community edition)
  *
  *  Alchemy is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -35,7 +35,7 @@ import java.util.List;
 /**
  * Mirror Module
  * Horizontal and vertical reflections (Karl D.D. Willis), plus a Kaleidoscope
- * mode for Alchemy 2.0: 2 to 12 segments turning around the mirror centre,
+ * mode for Kinseam: 2 to 12 segments turning around the mirror centre,
  * optionally reflected inside each segment like a real kaleidoscope.
  * Move sets the centre for both.
  * @author Karl D.D. Willis
@@ -108,7 +108,7 @@ public class Mirror extends AlcModule implements AlcConstants {
                 });
         subToolBarSection.add(verticalButton);
 
-        // Kaleidoscope (Alchemy 2.0)
+        // Kaleidoscope (Kinseam)
         subToolBarSection.add(AlcSubControls.toggle("Kaleidoscope",
                 "Repeat around the centre like a kaleidoscope (replaces Horizontal / Vertical)", kaleidoscope,
                 new AlcSubControls.Setter() {

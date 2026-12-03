@@ -15,7 +15,7 @@ import javax.swing.SwingUtilities;
 import org.alchemy.spout.SpoutBridge;
 
 /**
- * Spout input for Alchemy 2.0: live video from another app (a Resolume layer,
+ * Spout input for Kinseam: live video from another app (a Resolume layer,
  * Blender, a camera app...) shown behind the canvas, so you draw on top of
  * moving pictures. Choose the sender in the Spout window (right-click Spout).
  * Frames are read on their own thread and only repaint the canvas, so the

@@ -19,7 +19,7 @@ import java.util.prefs.Preferences;
 import javax.swing.Timer;
 
 /**
- * Auto-draw for Alchemy 2.0 (toolbar > Auto): remembers the last stroke you
+ * Auto-draw for Kinseam (toolbar > Auto): remembers the last stroke you
  * drew and draws it again on the beat - every N kicks - through whichever brush
  * is selected, each time a little different (moved, turned, scaled, drifting
  * across the canvas). Your hands stay free for the mixer while the canvas keeps

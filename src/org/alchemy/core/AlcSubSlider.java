@@ -30,7 +30,7 @@ public class AlcSubSlider extends JPanel implements AlcConstants {
     private final String title;
     private final int min, max;
 
-    /** Alchemy 2.0: name and range, for MIDI learn and presets */
+    /** Kinseam: name and range, for MIDI learn and presets */
     public String getTitle() {
         return title;
     }

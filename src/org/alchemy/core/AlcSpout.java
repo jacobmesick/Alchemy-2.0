@@ -24,7 +24,7 @@ import javax.swing.Timer;
 import org.alchemy.spout.SpoutBridge;
 
 /**
- * Spout output built into Alchemy 2.0: publishes the canvas as the Spout
+ * Spout output built into Kinseam: publishes the canvas as the Spout
  * sender "Alchemy" (Resolume, TouchDesigner, OBS, Blender...). Toolbars,
  * guides and the record indicator are never included.
  */
@@ -139,7 +139,7 @@ public final class AlcSpout {
         }
     }
 
-    /** Alchemy 2.0: transparent output reuses the canvas's own stroke layer (no second render). */
+    /** Kinseam: transparent output reuses the canvas's own stroke layer (no second render). */
     boolean wantsCanvasLayer() {
         return transparent && timer != null;
     }

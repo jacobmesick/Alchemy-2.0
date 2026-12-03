@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds "Alchemy 2.0" (core only) into dist/Alchemy2.jar - a single runnable jar
+# Builds Kinseam (core only) into dist/Kinseam.jar - a single runnable jar
 # that bundles the libraries Alchemy needs on Windows. Modules are built separately.
 set -e
 cd "$(dirname "$0")"
@@ -26,5 +26,5 @@ mkdir -p "$OUT/classes/org/alchemy/data" && cp -r src/org/alchemy/data/. "$OUT/c
 for j in $LIBS; do [ -f "$j" ] && (cd "$OUT/fat" && unzip -qo "../../$j" -x 'META-INF/*'); done
 cp -r "$OUT/classes/." "$OUT/fat/"
 printf 'Main-Class: org.alchemy.core.Alchemy\n' > "$OUT/manifest.mf"
-(cd "$OUT/fat" && jar cfm ../../dist/Alchemy2.jar ../manifest.mf .)
-ls -la dist/Alchemy2.jar
+(cd "$OUT/fat" && jar cfm ../../dist/Kinseam.jar ../manifest.mf .)
+ls -la dist/Kinseam.jar

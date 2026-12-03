@@ -48,12 +48,12 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     //private JButton swatchButton;
     /** The main tool bar inside the toolbar */
     private AlcToolBarMain mainToolBar;
-    /** Alchemy 2.0 settings panels */
+    /** Kinseam settings panels */
     private AlcSpoutPanel spoutPanel;
     private AlcAudioPanel audioPanel;
     private AlcLayersPanel layersPanel;
     private AlcSettingsWindow autoWindow, motionWindow;
-    /** Alchemy 2.0: the Create menu items, so presets can switch brush from MIDI */
+    /** Kinseam: the Create menu items, so presets can switch brush from MIDI */
     private final java.util.List<AlcRadioButtonMenuItem> createMenuItems = new java.util.ArrayList<AlcRadioButtonMenuItem>();
 
     /** Select a Create module, as if chosen from the Create menu */
@@ -1026,10 +1026,10 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         // Shortcuts - Modifier Delete/Backspace
         Alchemy.shortcuts.setShortcut(clearButton, KeyEvent.VK_BACK_SPACE, "clearTitle", clearAction, KEY_MODIFIER);
         Alchemy.canvas.getActionMap().put(clearTitle, clearAction);
-        // Alchemy 2.0: Clear sits at the right edge (added below), away from the other tools
+        // Kinseam: Clear sits at the right edge (added below), away from the other tools
 
         //////////////////////////////////////////////////////////////
-        // SPOUT BUTTON (Alchemy 2.0)
+        // SPOUT BUTTON (Kinseam)
         //////////////////////////////////////////////////////////////
         final AlcToggleButton spoutButton = new AlcToggleButton();
         AbstractAction spoutAction = new AbstractAction() {
@@ -1066,7 +1066,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         toolBar.add(spoutButton);
 
         //////////////////////////////////////////////////////////////
-        // AUDIO BUTTON (Alchemy 2.0)
+        // AUDIO BUTTON (Kinseam)
         //////////////////////////////////////////////////////////////
         AbstractAction audioAction = new AbstractAction() {
 
@@ -1083,7 +1083,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         toolBar.add(audioButton);
 
         //////////////////////////////////////////////////////////////
-        // FREEZE BUTTON (Alchemy 2.0 Live -> Bake)
+        // FREEZE BUTTON (Kinseam Live -> Bake)
         //////////////////////////////////////////////////////////////
         AbstractAction freezeAction = new AbstractAction() {
 
@@ -1107,7 +1107,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         toolBar.add(freezeButton);
 
         //////////////////////////////////////////////////////////////
-        // LAYERS BUTTON (Alchemy 2.0): stroke limit
+        // LAYERS BUTTON (Kinseam): stroke limit
         //////////////////////////////////////////////////////////////
         AlcButton layersButton = new AlcButton(new AbstractAction() {
 
@@ -1123,7 +1123,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         toolBar.add(layersButton);
 
         //////////////////////////////////////////////////////////////
-        // PRESETS, AUTO-DRAW, MOTION (Alchemy 2.0)
+        // PRESETS, AUTO-DRAW, MOTION (Kinseam)
         //////////////////////////////////////////////////////////////
         final AlcButton presetsButton = new AlcButton(new AbstractAction() {
 
@@ -1194,7 +1194,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         toolBar.add(motionButton);
 
         //////////////////////////////////////////////////////////////
-        // FOLDER BUTTONS (Alchemy 2.0): shape files and textures
+        // FOLDER BUTTONS (Kinseam): shape files and textures
         //////////////////////////////////////////////////////////////
         AlcButton shapesFolderButton = new AlcButton(new AbstractAction() {
 

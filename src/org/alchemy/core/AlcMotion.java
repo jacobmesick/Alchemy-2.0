@@ -22,7 +22,7 @@ import java.util.prefs.Preferences;
 import javax.swing.Timer;
 
 /**
- * Canvas motion for Alchemy 2.0 (toolbar > Motion): everything already drawn
+ * Canvas motion for Kinseam (toolbar > Motion): everything already drawn
  * slowly turns, zooms and drifts around the motion centre. The movement adds up
  * frame after frame, so older strokes have travelled further than new ones -
  * zoom in for a feedback tunnel, out for a vortex. The music speeds it up and

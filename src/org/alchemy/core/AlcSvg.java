@@ -28,7 +28,7 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
 /**
- * Minimal SVG reader for Alchemy 2.0 stamps: reads the outlines of path, rect,
+ * Minimal SVG reader for Kinseam stamps: reads the outlines of path, rect,
  * circle, ellipse, line, polyline and polygon elements, including group and
  * element transforms. Styles, text, gradients and images are ignored.
  */

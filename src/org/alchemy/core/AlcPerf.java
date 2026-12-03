@@ -8,7 +8,7 @@
  */
 package org.alchemy.core;
 
-/** Alchemy 2.0 performance counters (shown in the Layers window). */
+/** Kinseam performance counters (shown in the Layers window). */
 public final class AlcPerf {
 
     private static long renders, renderNanos, paints, windowStart = System.currentTimeMillis();

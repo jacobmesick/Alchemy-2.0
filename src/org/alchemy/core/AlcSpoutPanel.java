@@ -28,7 +28,7 @@ import javax.swing.Timer;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
-/** Options for the built-in Spout output (Alchemy 2.0). */
+/** Options for the built-in Spout output (Kinseam). */
 class AlcSpoutPanel extends JDialog {
 
     private final AlcSpout spout = AlcSpout.get();
@@ -96,7 +96,7 @@ class AlcSpoutPanel extends JDialog {
         c.gridy = row++;
         p.add(status, c);
 
-        // ---------------- Alchemy 2.0: Spout input (draw over live video)
+        // ---------------- Kinseam: Spout input (draw over live video)
         final AlcSpoutIn in = AlcSpoutIn.get();
         c.gridy = row++;
         p.add(new javax.swing.JSeparator(), c);

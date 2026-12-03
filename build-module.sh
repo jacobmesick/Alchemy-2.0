@@ -1,5 +1,5 @@
 #!/bin/bash
-# build-module.sh <module-dir> <out-dir> : compiles a module (src/, plugin.xml, data/) against Alchemy 2.0 into a zip
+# build-module.sh <module-dir> <out-dir> : compiles a module (src/, plugin.xml, data/) against Kinseam into a zip
 set -e
 M="$1"; OUT="$2"; ROOT="$(cd "$(dirname "$0")" && pwd)"
 TMP=$(mktemp -d)

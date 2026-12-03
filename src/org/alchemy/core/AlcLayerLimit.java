@@ -16,7 +16,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 /**
- * Stroke limit for Alchemy 2.0: keeps only the newest N strokes on the canvas
+ * Stroke limit for Kinseam: keeps only the newest N strokes on the canvas
  * and deletes the oldest (lowest) ones as new strokes are drawn - an endless
  * canvas for live shows that never bogs the computer down.
  *

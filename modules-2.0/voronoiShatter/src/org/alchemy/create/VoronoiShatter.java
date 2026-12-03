@@ -1,5 +1,5 @@
 /*
- * Voronoi Shatter - a module for Alchemy 2.0 (http://al.chemy.org)
+ * Voronoi Shatter - a module for Kinseam (http://al.chemy.org)
  *
  * Draw around an area (a loop) and it becomes a pane of glass cut into
  * Voronoi shards. On every kick the shards burst outward from the middle,

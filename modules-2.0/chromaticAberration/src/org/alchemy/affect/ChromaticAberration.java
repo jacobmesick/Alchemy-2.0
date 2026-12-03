@@ -1,5 +1,5 @@
 /*
- * Chromatic Aberration - an Affect for Alchemy 2.0 (http://al.chemy.org)
+ * Chromatic Aberration - an Affect for Kinseam (http://al.chemy.org)
  *
  * Turn it on in the Affect menu and every stroke you draw - with any brush -
  * gets two coloured ghosts that split away from it like a misaligned lens.

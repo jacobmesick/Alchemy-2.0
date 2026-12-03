@@ -1,5 +1,5 @@
 /*
- * Perlin Flow - an audio-driven flow field for Alchemy 2.0 (http://al.chemy.org)
+ * Perlin Flow - an audio-driven flow field for Kinseam (http://al.chemy.org)
  *
  * Draw a stroke and it seeds a field of streamlines - like wind, hair or
  * marbled paper - that follow invisible Perlin-noise currents. The current
