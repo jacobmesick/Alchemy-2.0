@@ -20,6 +20,8 @@ It is not an official release from the original authors.
   - **Gradient Trail**: strokes age along a two-colour gradient and fade away, optionally in time with the BPM
   - **MIDI Brush**: brush size, jitter, hue, opacity and radial symmetry on MIDI knobs and faders (with MIDI learn)
   - **Flow Field**: particles trace a drifting noise field
+  - **Circuit Trace**: loose drawing becomes straight horizontal, vertical and 45° runs with crisp corners,
+    like circuit boards and subway maps; pressure sets thickness, parallel "bus" lines, end pads and an optional grid
 - Toolbar rework: *Clear* moved to the right edge, away from the other tools.
 - Fix: startup no longer fails when no Affect modules are installed.
 

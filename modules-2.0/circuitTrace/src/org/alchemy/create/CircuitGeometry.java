@@ -1,0 +1,343 @@
+/*
+ * Circuit Trace geometry - turns a loose hand path into octilinear traces
+ * (horizontal, vertical and 45 degree runs), like circuit boards or subway maps.
+ *
+ * Alchemy is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+package org.alchemy.create;
+
+import java.awt.geom.GeneralPath;
+import java.awt.geom.Point2D;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Pure geometry, no Swing: snapping a hand path to 8 directions and building filled outlines. */
+public class CircuitGeometry {
+
+    public static final int CORNER_SHARP = 0, CORNER_CUT = 1, CORNER_ROUND = 2;
+    public static final int PAD_NONE = 0, PAD_DOT = 1, PAD_SQUARE = 2, PAD_RING = 3;
+    private static final double R2 = Math.sqrt(0.5);
+    /** the 8 directions, index 0 = right, going clockwise on screen (y down) */
+    static final double[][] DIRS = {
+        {1, 0}, {R2, R2}, {0, 1}, {-R2, R2}, {-1, 0}, {-R2, -R2}, {0, -1}, {R2, -R2}
+    };
+
+    // ---- settings
+    double snap = 24;        // how far the hand must stray before the trace turns
+    double minRun = 14;      // shortest straight run (stops staircases)
+    double grid = 0;         // 0 = free, otherwise corners land on this grid
+
+    // ---- state: committed vertices (corners), their widths, and the live run
+    final List<Point2D.Double> verts = new ArrayList<Point2D.Double>();
+    final List<Double> widths = new ArrayList<Double>();       // width of the run starting at verts[i]
+    final List<Boolean> pressed = new ArrayList<Boolean>();    // hard press at this corner
+    int dir = -1;
+    Point2D.Double liveEnd;
+    double liveWidth;
+
+    public void start(double x, double y, double width) {
+        verts.clear();
+        widths.clear();
+        pressed.clear();
+        Point2D.Double p = new Point2D.Double(onGrid(x), onGrid(y));
+        verts.add(p);
+        widths.add(width);
+        pressed.add(false);
+        dir = -1;
+        recent.clear();
+        liveEnd = new Point2D.Double(p.x, p.y);
+        liveWidth = width;
+    }
+
+    private double onGrid(double v) {
+        return grid > 0 ? Math.round(v / grid) * grid : v;
+    }
+
+    static int quantize(double dx, double dy) {
+        double a = Math.atan2(dy, dx);
+        int k = (int) Math.round(a / (Math.PI / 4));
+        return ((k % 8) + 8) % 8;
+    }
+
+    /** smallest turn (in 45 degree steps, -4..4) from direction a to b */
+    static int turn(int a, int b) {
+        int t = ((b - a) % 8 + 8) % 8;
+        return t > 4 ? t - 8 : t;
+    }
+
+    /** Length along a run, snapped so the end lands on the grid */
+    private double snapLength(double len, int d) {
+        if (grid <= 0) {
+            return len;
+        }
+        double step = (d % 2 == 1) ? grid * Math.sqrt(2) : grid;
+        return Math.max(0, Math.round(len / step) * step);
+    }
+
+    // recent hand positions, to read which way the hand is heading
+    private final java.util.ArrayDeque<double[]> recent = new java.util.ArrayDeque<double[]>();
+
+    /** Which of the 8 directions the hand has been heading over roughly the last snap pixels */
+    private int heading(double x, double y) {
+        recent.addLast(new double[]{x, y});
+        double span = Math.max(8, snap * 0.8);
+        while (recent.size() > 2) {
+            double[] f = recent.peekFirst();
+            if (Math.hypot(x - f[0], y - f[1]) > span) {
+                recent.removeFirst();
+            } else {
+                break;
+            }
+        }
+        double[] f = recent.peekFirst();
+        if (Math.hypot(x - f[0], y - f[1]) < span * 0.5) {
+            return -1;
+        }
+        return quantize(x - f[0], y - f[1]);
+    }
+
+    /** Feed the next hand position. Returns true if a corner was placed. */
+    public boolean add(double x, double y, double width, boolean hardPress) {
+        Point2D.Double c = verts.get(verts.size() - 1);
+        double vx = x - c.x, vy = y - c.y;
+        double dist = Math.hypot(vx, vy);
+        liveWidth = width;
+        int head = heading(x, y);
+        if (dir < 0) {
+            if (dist >= Math.max(4, minRun * 0.5)) {
+                dir = quantize(vx, vy);
+            } else {
+                liveEnd = new Point2D.Double(c.x, c.y);
+                return false;
+            }
+        }
+        double[] d = DIRS[dir];
+        double along = vx * d[0] + vy * d[1];
+        double off = Math.abs(vx * d[1] - vy * d[0]);
+        double runLen = snapLength(Math.max(0, along), dir);
+        liveEnd = new Point2D.Double(c.x + d[0] * runLen, c.y + d[1] * runLen);
+        // turn when the hand has strayed from the run AND is heading a new way
+        // (or has doubled back behind the corner)
+        boolean backwards = along < -snap * 0.5;
+        if (!backwards && (off < snap * 0.5 || head < 0 || head == dir)) {
+            return false;
+        }
+        int want = backwards ? quantize(vx, vy) : head;
+        int t = turn(dir, want);
+        if (t == 0) {
+            return false;
+        }
+        // never turn more than 90 degrees in one corner (keeps traces clean, avoids spikes)
+        if (t > 2) {
+            want = (dir + 2) % 8;
+        } else if (t < -2) {
+            want = (dir + 6) % 8;
+        }
+        // put the corner where the new direction, traced back from the hand, meets the run
+        double[] q = DIRS[want];
+        double det = d[0] * q[1] - d[1] * q[0];
+        double sAlong = Math.abs(det) < 1e-9 ? along : (vx * q[1] - vy * q[0]) / det;
+        sAlong = snapLength(Math.max(0, Math.min(sAlong, Math.max(0, along))), dir);
+        if (sAlong < minRun && verts.size() > 1) {
+            // run too short to be worth a corner: re-aim it instead
+            dir = want;
+            liveEnd = new Point2D.Double(c.x, c.y);
+            return false;
+        }
+        if (sAlong < 1e-6) {
+            // first run: just re-aim from the start point
+            dir = want;
+            liveEnd = new Point2D.Double(c.x, c.y);
+            return false;
+        }
+        Point2D.Double end = new Point2D.Double(c.x + d[0] * sAlong, c.y + d[1] * sAlong);
+        verts.add(end);
+        widths.add(width);
+        pressed.add(hardPress);
+        dir = want;
+        double[] nd = DIRS[dir];
+        double nl = snapLength(Math.max(0, (x - end.x) * nd[0] + (y - end.y) * nd[1]), dir);
+        liveEnd = new Point2D.Double(end.x + nd[0] * nl, end.y + nd[1] * nl);
+        return true;
+    }
+
+    /** The full polyline: committed corners plus the live end */
+    public List<Point2D.Double> polyline() {
+        List<Point2D.Double> pts = new ArrayList<Point2D.Double>(verts);
+        Point2D.Double last = verts.get(verts.size() - 1);
+        if (liveEnd != null && (liveEnd.x != last.x || liveEnd.y != last.y)) {
+            pts.add(liveEnd);
+        }
+        return pts;
+    }
+
+    public double widthOf(int run) {
+        return run < widths.size() ? widths.get(run) : liveWidth;
+    }
+
+    /**
+     * A copy of the polyline shifted sideways by offset (for parallel "bus" lines).
+     * Works because every turn is 90 degrees or less.
+     */
+    public static List<Point2D.Double> offset(List<Point2D.Double> pts, double offset) {
+        if (offset == 0 || pts.size() < 2) {
+            return pts;
+        }
+        List<Point2D.Double> out = new ArrayList<Point2D.Double>(pts.size());
+        for (int i = 0; i < pts.size(); i++) {
+            double[] n1 = null, n2 = null;
+            if (i > 0) {
+                n1 = normal(pts.get(i - 1), pts.get(i));
+            }
+            if (i < pts.size() - 1) {
+                n2 = normal(pts.get(i), pts.get(i + 1));
+            }
+            if (n1 == null) {
+                n1 = n2;
+            }
+            if (n2 == null) {
+                n2 = n1;
+            }
+            double mx = n1[0] + n2[0], my = n1[1] + n2[1];
+            double k = 1 + n1[0] * n2[0] + n1[1] * n2[1];
+            Point2D.Double p = pts.get(i);
+            if (k < 1e-6) {
+                out.add(new Point2D.Double(p.x + n1[0] * offset, p.y + n1[1] * offset));
+            } else {
+                out.add(new Point2D.Double(p.x + mx / k * offset, p.y + my / k * offset));
+            }
+        }
+        return out;
+    }
+
+    private static double[] normal(Point2D.Double a, Point2D.Double b) {
+        double dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy);
+        if (l < 1e-9) {
+            return new double[]{0, 0};
+        }
+        return new double[]{-dy / l, dx / l};
+    }
+
+    // ------------------------------------------------------------- outlines
+
+    /**
+     * Build one filled outline for a polyline: a rectangle per run, joint shapes at the
+     * corners and optional pads at the ends. Every piece has the same orientation, so the
+     * non-zero fill shows their union (no holes where they overlap).
+     */
+    public static GeneralPath outline(List<Point2D.Double> pts, double[] runWidths, boolean[] hard,
+            int corner, int pad, double padScale) {
+        GeneralPath gp = new GeneralPath(GeneralPath.WIND_NON_ZERO, pts.size() * 12 + 40);
+        if (pts.size() == 1) {
+            double w = runWidths.length > 0 ? runWidths[0] : 4;
+            poly(gp, circle(pts.get(0), w / 2, 16));
+            return gp;
+        }
+        int runs = pts.size() - 1;
+        for (int i = 0; i < runs; i++) {
+            Point2D.Double a = pts.get(i), b = pts.get(i + 1);
+            double w = runWidths[Math.min(i, runWidths.length - 1)];
+            double len = a.distance(b);
+            if (len < 1e-6) {
+                continue;
+            }
+            double ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
+            double nx = -uy * w / 2, ny = ux * w / 2;
+            // sharp corners: extend runs by half their width so turns close into crisp corners
+            double extA = (corner == CORNER_SHARP && i > 0) ? w / 2 : 0;
+            double extB = (corner == CORNER_SHARP && i < runs - 1) ? w / 2 : 0;
+            double ax = a.x - ux * extA, ay = a.y - uy * extA;
+            double bx = b.x + ux * extB, by = b.y + uy * extB;
+            poly(gp, new double[]{ax + nx, ay + ny, bx + nx, by + ny, bx - nx, by - ny, ax - nx, ay - ny});
+        }
+        // corner joints
+        for (int i = 1; i < pts.size() - 1; i++) {
+            double w = Math.max(runWidths[Math.min(i - 1, runWidths.length - 1)], runWidths[Math.min(i, runWidths.length - 1)]);
+            if (corner == CORNER_CUT) {
+                poly(gp, circle(pts.get(i), w / 2 / Math.cos(Math.PI / 8), 8));   // octagon = 45 degree cut
+            } else if (corner == CORNER_ROUND) {
+                poly(gp, circle(pts.get(i), w / 2, 20));
+            }
+            if (hard != null && i < hard.length && hard[i]) {
+                padShape(gp, pts.get(i), w * padScale, pad == PAD_NONE ? PAD_SQUARE : pad);
+            }
+        }
+        // end pads
+        if (pad != PAD_NONE) {
+            double w0 = runWidths[0], w1 = runWidths[Math.min(runs - 1, runWidths.length - 1)];
+            padShape(gp, pts.get(0), w0 * padScale, pad);
+            padShape(gp, pts.get(pts.size() - 1), w1 * padScale, pad);
+        }
+        return gp;
+    }
+
+    private static void padShape(GeneralPath gp, Point2D.Double c, double size, int pad) {
+        double r = size / 2;
+        switch (pad) {
+            case PAD_SQUARE:
+                poly(gp, new double[]{c.x - r, c.y - r, c.x + r, c.y - r, c.x + r, c.y + r, c.x - r, c.y + r});
+                break;
+            case PAD_RING: {
+                // outer circle, then the inner one wound the other way = a hole
+                poly(gp, circle(c, r, 24));
+                double[] in = circle(c, r * 0.5, 24);
+                reverse(in);
+                appendRaw(gp, in);
+                break;
+            }
+            default:
+                poly(gp, circle(c, r, 20));
+        }
+    }
+
+    static double[] circle(Point2D.Double c, double r, int n) {
+        double[] p = new double[n * 2];
+        for (int k = 0; k < n; k++) {
+            double a = Math.PI / 8 + 2 * Math.PI * k / n;
+            p[2 * k] = c.x + r * Math.cos(a);
+            p[2 * k + 1] = c.y + r * Math.sin(a);
+        }
+        return p;
+    }
+
+    private static double area(double[] p) {
+        double s = 0;
+        int n = p.length / 2;
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            s += p[2 * i] * p[2 * j + 1] - p[2 * j] * p[2 * i + 1];
+        }
+        return s / 2;
+    }
+
+    private static void reverse(double[] p) {
+        int n = p.length / 2;
+        for (int i = 0; i < n / 2; i++) {
+            int j = n - 1 - i;
+            double tx = p[2 * i], ty = p[2 * i + 1];
+            p[2 * i] = p[2 * j];
+            p[2 * i + 1] = p[2 * j + 1];
+            p[2 * j] = tx;
+            p[2 * j + 1] = ty;
+        }
+    }
+
+    /** Append a polygon wound the canonical way (negative area in screen coordinates) */
+    private static void poly(GeneralPath gp, double[] p) {
+        if (area(p) > 0) {
+            reverse(p);
+        }
+        appendRaw(gp, p);
+    }
+
+    private static void appendRaw(GeneralPath gp, double[] p) {
+        gp.moveTo((float) p[0], (float) p[1]);
+        for (int i = 2; i < p.length; i += 2) {
+            gp.lineTo((float) p[i], (float) p[i + 1]);
+        }
+        gp.closePath();
+    }
+}
