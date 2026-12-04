@@ -177,12 +177,55 @@ public final class AlcMusic {
         c.requestRedraw();
     }
 
+    // ------------------------------------------------------------ for brushes with their own motion
+
+    private float fGrow = 1f, fRipple = 0f, fPeak = 1f;
+
+    /** Once per frame, before dance(): read the music for this frame's swell and ripple */
+    public void frame() {
+        float r = amount();
+        if (r <= 0) {
+            fGrow = 1f;
+            fRipple = 0f;
+            return;
+        }
+        float lvl = audio.getLevel(), kick = kickPulse(), drive = drive();
+        phase += 0.25f + 1.5f * lvl;
+        fGrow = 1f + r * 0.8f * drive * (swellAmt / 50f);
+        fRipple = r * (26f * lvl + 18f * kick) * (rippleAmt / 50f);
+        wave = audio.getWaveform(wave);
+        fPeak = 0.0001f;
+        for (float v : wave) {
+            fPeak = Math.max(fPeak, Math.abs(v));
+        }
+    }
+
+    /**
+     * A stroke as the music moves it this frame (call frame() first): swollen about (cx, cy)
+     * by the bass and hits, with the sound wave rippling along it - the same "jump and bump"
+     * the other music brushes have. seed keeps each stroke's ripple its own.
+     */
+    public GeneralPath dance(GeneralPath base, float cx, float cy, float seed) {
+        if (fGrow == 1f && fRipple == 0f) {
+            return new GeneralPath(base);
+        }
+        return move(base, cx, cy, seed, fGrow, fRipple, fPeak);
+    }
+
     private GeneralPath move(Live l, float grow, float ripple, float peak) {
+        return move(l.base, l.cx, l.cy, l.seed, grow, ripple, peak);
+    }
+
+    private GeneralPath move(GeneralPath base, float cx, float cy, float seed, float grow, float ripple, float peak) {
         GeneralPath out = new GeneralPath();
         float[] pt = new float[6];
         float px = Float.NaN, py = 0;
-        int i = 0, n = wave.length;
-        for (PathIterator it = l.base.getPathIterator(null); !it.isDone(); it.next()) {
+        int i = 0, n;
+        if (wave == null) {
+            wave = new float[0];
+        }
+        n = wave.length;
+        for (PathIterator it = base.getPathIterator(null); !it.isDone(); it.next()) {
             int type = it.currentSegment(pt);
             int count = type == PathIterator.SEG_CUBICTO ? 3 : type == PathIterator.SEG_QUADTO ? 2 : type == PathIterator.SEG_CLOSE ? 0 : 1;
             for (int k = 0; k < count; k++) {
@@ -200,9 +243,9 @@ public final class AlcMusic {
                 py = y;
                 // a travelling ripple shaped by the live sound wave
                 float w = n > 0 ? wave[(i * 7) % n] / peak : 0;
-                float off = ripple * (0.6f * w + 0.4f * (float) Math.sin(i * 0.35f + phase + l.seed));
-                pt[k * 2] = l.cx + (x - l.cx) * grow + nx * off;
-                pt[k * 2 + 1] = l.cy + (y - l.cy) * grow + ny * off;
+                float off = ripple * (0.6f * w + 0.4f * (float) Math.sin(i * 0.35f + phase + seed));
+                pt[k * 2] = cx + (x - cx) * grow + nx * off;
+                pt[k * 2 + 1] = cy + (y - cy) * grow + ny * off;
                 i++;
             }
             switch (type) {

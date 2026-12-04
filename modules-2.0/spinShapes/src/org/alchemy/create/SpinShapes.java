@@ -46,7 +46,7 @@ public class SpinShapes extends AlcModule implements AlcConstants {
     private boolean rainbow = false;
     private boolean step = false;
     private float stepAt = 0;
-    private int minSpin = 20, maxSpin = 120;     // degrees per second
+    private int minSpin = 0, maxSpin = 120;     // degrees per second
     private boolean bothWays = true;
     private boolean ownCentre = false;
     private int lightness = 40;                  // outline: % of the way to white
@@ -63,6 +63,8 @@ public class SpinShapes extends AlcModule implements AlcConstants {
         final List<GeneralPath> lineBase = new ArrayList<GeneralPath>();
         final Color colour;
         float px, py;
+        /** the stroke's own centre and ripple seed, for the music's swell and ripple */
+        float cx, cy, seed;
         double angle;
         final double speed;                      // degrees per second, signed
 
@@ -183,6 +185,10 @@ public class SpinShapes extends AlcModule implements AlcConstants {
         if (s.fills.isEmpty()) {
             return;
         }
+        Rectangle sb = box == null ? new Rectangle(0, 0, 1, 1) : box;
+        s.cx = (float) sb.getCenterX();
+        s.cy = (float) sb.getCenterY();
+        s.seed = random.nextFloat() * 6.283f;
         if (ownCentre || box == null) {
             Rectangle b = box == null ? new Rectangle(0, 0, 1, 1) : box;
             s.px = (float) b.getCenterX();
@@ -268,25 +274,26 @@ public class SpinShapes extends AlcModule implements AlcConstants {
         // the music: React blends from a steady spin (0) to one driven by the music (100)
         // The music: React blends from a steady spin (0) to one the music drives (100).
         // e = how hard the music hits right now: the listened band, or a hit's flash, whichever is bigger.
-        // Quiet: the strokes almost stop. Each hit: a burst up to ~5x the speed, a bright flash
+        // Quiet: the strokes stop (at React 100). Each hit: a burst up to ~5x the speed, a bright flash
         // and a thicker outline.
         float r = music.amount();
         float e = Math.max(music.drive(), music.kickPulse());
-        double speedFactor = 1 + r * ((0.05 + 5.0 * e) - 1);
+        double speedFactor = 1 + r * ((5.0 * e) - 1);   // React 100 and silence: still
         float light = Math.min(100f, lightness + r * e * 100f);
         float width = thickness * (1 + r * e * 3f) + r * e * 6f;
+        music.frame();   // this frame's swell and ripple (the jump and bump)
         for (Spinner s : spinners) {
             s.angle += s.speed * dt * speedFactor;
             AffineTransform t = AffineTransform.getRotateInstance(Math.toRadians(s.angle), s.px, s.py);
             for (int i = 0; i < s.fills.size(); i++) {
-                GeneralPath p = new GeneralPath(s.fillBase.get(i));
+                GeneralPath p = music.dance(s.fillBase.get(i), s.cx, s.cy, s.seed);
                 p.transform(t);
                 s.fills.get(i).setPath(p);
             }
             Color oc = outlineColour(s.colour, light);
             for (int i = 0; i < s.lines.size(); i++) {
                 AlcShape line = s.lines.get(i);
-                GeneralPath p = new GeneralPath(s.lineBase.get(i));
+                GeneralPath p = music.dance(s.lineBase.get(i), s.cx, s.cy, s.seed);
                 p.transform(t);
                 line.setPath(p);
                 line.setColor(oc);
