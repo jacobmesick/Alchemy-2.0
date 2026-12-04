@@ -55,8 +55,35 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     private AlcSettingsWindow autoWindow, motionWindow;
     /** Kinseam: the Create menu items, so presets can switch brush from MIDI */
     private final java.util.List<AlcRadioButtonMenuItem> createMenuItems = new java.util.ArrayList<AlcRadioButtonMenuItem>();
+    /** Kinseam: the Brushes side panel and the brushes it lists */
+    private AlcBrushPanel brushPanel;
+    private final java.util.List<AlcModule> brushModules = new java.util.ArrayList<AlcModule>();
+
+    private AlcBrushPanel brushPanel() {
+        if (brushPanel == null) {
+            brushPanel = new AlcBrushPanel(Alchemy.window, brushModules);
+        }
+        return brushPanel;
+    }
+
+    private boolean brushPanelOpen() {
+        return brushPanel != null && brushPanel.isVisible();
+    }
+
+    @Override
+    void brushPanelChanged() {
+        refreshSubToolBar();
+    }
+
+    @Override
+    void openBrushPanelAtStartup() {
+        if (AlcBrushPanel.wasOpen()) {
+            brushPanel().open();
+        }
+    }
 
     /** Select a Create module, as if chosen from the Create menu */
+    @Override
     void selectCreate(int index) {
         if (Alchemy.plugins.currentCreate == index) {
             return;
@@ -849,6 +876,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
 
                 createMenuItem.setAction(createMenuItemAction);
                 createMenuItem.setup(currentModule);
+                brushModules.add(currentModule);
                 createMenuItems.add(createMenuItem);
 
                 if (createCount == 0) {
@@ -875,6 +903,22 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         }
 
         toolBar.add(createButton);
+        // Kinseam: the Create button opens the Brushes panel (right click for the old list); K too
+        final Runnable toggleBrushes = new Runnable() {
+
+            public void run() {
+                createButton.hidePopup();
+                brushPanel().toggle();
+            }
+        };
+        createButton.setOpener(toggleBrushes);
+        createButton.setToolTipText("Brushes - open or close the Brushes panel (K). Right click for the brush list.");
+        Alchemy.shortcuts.setShortcut(null, KeyEvent.VK_K, "Brushes panel", new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                toggleBrushes.run();
+            }
+        });
 
 
         //////////////////////////////////////////////////////////////
@@ -1470,10 +1514,15 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         // Remove everythingœ
         subToolBar.removeAll();
 
-        // If there is a create section add that first
-        if (createSubToolBarSection != null) {
-
+        // If there is a create section add that first - or, with the Brushes panel open,
+        // show its controls in the panel's Properties box instead
+        int shown = 0;
+        if (brushPanelOpen()) {
+            brushPanel.showSection(createSubToolBarSection);
+        } else if (createSubToolBarSection != null) {
+            createSubToolBarSection.restoreControls();
             subToolBar.add(createSubToolBarSection.panel);
+            shown++;
         }
         // Add the affect sections
         for (int i = 0; i < affectSubToolBarSections.length; i++) {
@@ -1486,10 +1535,11 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
                 }
                 // Then add the section
                 subToolBar.add(affectSubToolBarSections[i].panel);
+                shown++;
             }
         }
 
-        if (currentSubToolBarSections > 0) {
+        if (shown > 0) {
             subToolBar.setVisible(true);
         } else {
             if (!Alchemy.preferences.paletteAttached) {

@@ -1,0 +1,497 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.*;
+import java.awt.event.*;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.prefs.Preferences;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+
+/**
+ * Kinseam: the Brushes panel.
+ *
+ * A side window that snaps to the right edge of the main window. The top half is a grid
+ * of brush icons - every tile the same size, wrapping onto the next row as the panel is
+ * made wider or narrower. The bottom half, Properties, holds the controls of the brush
+ * that is selected (the same controls the sub-toolbar shows when the panel is closed).
+ * Open and close it with the Create button or the K key.
+ */
+final class AlcBrushPanel extends JDialog implements AlcConstants {
+
+    private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/brushpanel");
+    private static final int TILE = 48, ICON = 32, SNAP = 40, MIN_W = 120;
+    private final List<Tile> tiles = new ArrayList<Tile>();
+    private final JPanel grid;
+    private final JPanel body;
+    private final JLabel title = new JLabel(" ");
+    private final JTextArea about = new JTextArea();
+    private final JSplitPane split;
+    private AlcToolBarSubSection section;
+    /** Stuck to the main window: follows it when it moves or changes size */
+    private boolean docked = PREFS.getBoolean("docked", true);
+    private boolean placing;
+
+    AlcBrushPanel(Frame owner, List<AlcModule> brushes) {
+        super(owner, "Brushes", false);
+        setDefaultCloseOperation(HIDE_ON_CLOSE);
+        Color bg = AlcTheme.bg(), surface = AlcTheme.highlight();
+
+        // ------------------------------------------------ brush grid
+        grid = new JPanel(new WrapLayout(FlowLayout.LEFT, 4, 4));
+        grid.setBackground(surface);
+        ButtonGroup group = new ButtonGroup();
+        for (AlcModule m : brushes) {
+            Tile t = new Tile(m);
+            group.add(t);
+            tiles.add(t);
+            grid.add(t);
+        }
+        JScrollPane gridScroll = scroller(grid, surface);
+
+        // ------------------------------------------------ properties
+        title.setFont(FONT_MEDIUM.deriveFont(Font.BOLD, 13f));
+        title.setForeground(AlcTheme.accent());
+        about.setEditable(false);
+        about.setFocusable(false);
+        about.setLineWrap(true);
+        about.setWrapStyleWord(true);
+        about.setOpaque(true);
+        about.setBackground(bg);
+        about.setFont(FONT_SMALL);
+        about.setForeground(AlcTheme.textDim());
+        about.setBorder(new EmptyBorder(2, 0, 6, 0));
+        JPanel head = new JPanel(new BorderLayout());
+        head.setOpaque(false);
+        head.add(title, BorderLayout.NORTH);
+        head.add(about, BorderLayout.CENTER);
+
+        body = new JPanel(new GridBagLayout());
+        body.setOpaque(false);
+        JPanel props = new JPanel(new BorderLayout()) {
+
+            @Override
+            public Dimension getPreferredSize() {
+                // track the viewport's width so the description wraps
+                Dimension d = super.getPreferredSize();
+                Container p = getParent();
+                if (p instanceof JViewport) {
+                    d.width = Math.max(MIN_W, p.getWidth());
+                }
+                return d;
+            }
+        };
+        props.setBackground(bg);
+        props.setBorder(new EmptyBorder(8, 10, 10, 10));
+        props.add(head, BorderLayout.NORTH);
+        props.add(body, BorderLayout.CENTER);
+        JScrollPane propScroll = scroller(props, bg);
+
+        split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, titled("BRUSHES", gridScroll, surface), titled("PROPERTIES", propScroll, bg));
+        split.setBorder(null);
+        split.setDividerSize(6);
+        split.setResizeWeight(0.45);
+        split.setContinuousLayout(true);
+        setContentPane(split);
+
+        // ------------------------------------------------ size and docking
+        int w = Math.max(MIN_W, PREFS.getInt("width", 250));
+        setSize(w, Math.max(400, owner.getHeight()));
+        setMinimumSize(new Dimension(MIN_W, 240));
+        int div = PREFS.getInt("divider", -1);
+        if (div > 0) {
+            split.setDividerLocation(div);
+        } else {
+            split.setDividerLocation(0.45);
+        }
+        addComponentListener(new ComponentAdapter() {
+
+            @Override
+            public void componentMoved(ComponentEvent e) {
+                if (placing || !isVisible()) {
+                    return;
+                }
+                // dragged close to the dock spot: snap to it; dragged away: float free
+                Rectangle d = dockBounds();
+                boolean near = Math.abs(getX() - d.x) < SNAP && Math.abs(getY() - d.y) < SNAP * 2;
+                if (near != docked) {
+                    docked = near;
+                    PREFS.putBoolean("docked", docked);
+                }
+                if (docked && (getX() != d.x || getY() != d.y)) {
+                    dock();
+                }
+            }
+
+            @Override
+            public void componentResized(ComponentEvent e) {
+                if (placing || !isVisible()) {
+                    return;
+                }
+                PREFS.putInt("width", getWidth());
+                grid.revalidate();
+                if (docked) {
+                    dock();
+                }
+            }
+        });
+        owner.addComponentListener(new ComponentAdapter() {
+
+            @Override
+            public void componentMoved(ComponentEvent e) {
+                if (docked && isVisible()) {
+                    dock();
+                }
+            }
+
+            @Override
+            public void componentResized(ComponentEvent e) {
+                if (docked && isVisible()) {
+                    dock();
+                }
+            }
+        });
+        split.addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY, new java.beans.PropertyChangeListener() {
+
+            public void propertyChange(java.beans.PropertyChangeEvent evt) {
+                if (isVisible()) {
+                    PREFS.putInt("divider", split.getDividerLocation());
+                }
+            }
+        });
+        // close with Escape; the app's own shortcuts (1-9 for brushes etc.) still work in here
+        getRootPane().getActionMap().setParent(((JFrame) owner).getRootPane().getActionMap());
+    }
+
+    // ---------------------------------------------------------------- open / close
+
+    void toggle() {
+        if (isVisible()) {
+            close();
+        } else {
+            open();
+        }
+    }
+
+    void open() {
+        copyShortcuts();
+        if (docked) {
+            dock();
+        } else {
+            Point p = new Point(PREFS.getInt("x", 0), PREFS.getInt("y", 0));
+            if (!onScreen(p)) {
+                docked = true;
+                dock();
+            }
+        }
+        setVisible(true);
+        PREFS.putBoolean("open", true);
+        Alchemy.toolBar.brushPanelChanged();
+        getOwner().requestFocus();
+    }
+
+    void close() {
+        PREFS.putInt("x", getX());
+        PREFS.putInt("y", getY());
+        setVisible(false);
+        PREFS.putBoolean("open", false);
+        showSection(null);
+        Alchemy.toolBar.brushPanelChanged();
+    }
+
+    @Override
+    protected void processWindowEvent(WindowEvent e) {
+        if (e.getID() == WindowEvent.WINDOW_CLOSING) {
+            close();
+            return;
+        }
+        super.processWindowEvent(e);
+    }
+
+    /** Was the panel open when Kinseam last closed? (open the first time) */
+    static boolean wasOpen() {
+        return PREFS.getBoolean("open", true);
+    }
+
+    // ---------------------------------------------------------------- properties
+
+    /**
+     * Show a brush's controls in the Properties box. The controls are moved here from the
+     * sub-toolbar section, and handed back when another brush is chosen or the panel closes.
+     * @param s the create module's section, or null to empty the box
+     */
+    void showSection(AlcToolBarSubSection s) {
+        if (section != null && section != s) {
+            section.restoreControls();
+        }
+        section = s;
+        body.removeAll();
+        if (s != null && isVisible()) {
+            GridBagConstraints g = new GridBagConstraints();
+            g.gridx = 0;
+            g.anchor = GridBagConstraints.WEST;
+            g.weightx = 1;
+            g.insets = new Insets(3, 0, 3, 0);
+            for (Component c : s.getControls()) {
+                body.add(c, g);
+            }
+            g.weighty = 1;
+            body.add(Box.createGlue(), g);
+            title.setText(s.getModule().getName());
+            String d = s.getModule().getDescription();
+            about.setText(d == null ? "" : d);
+        } else {
+            AlcModule m = current();
+            title.setText(m != null ? m.getName() : " ");
+            about.setText(m != null && m.getDescription() != null ? m.getDescription() : "");
+        }
+        markSelected();
+        body.revalidate();
+        body.repaint();
+    }
+
+    private AlcModule current() {
+        int i = Alchemy.plugins.currentCreate;
+        return i >= 0 && i < Alchemy.plugins.creates.length ? Alchemy.plugins.creates[i] : null;
+    }
+
+    private void markSelected() {
+        int cur = Alchemy.plugins.currentCreate;
+        for (Tile t : tiles) {
+            if (t.index == cur && !t.isSelected()) {
+                t.setSelected(true);
+                t.scrollRectToVisible(new Rectangle(0, 0, t.getWidth(), t.getHeight()));
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- docking
+
+    /** Where the panel sits when docked: just right of the main window, or over its
+     *  right side when there is no room on the screen (full screen, maximised) */
+    private Rectangle dockBounds() {
+        Window o = getOwner();
+        Rectangle w = o.getBounds();
+        GraphicsConfiguration gc = o.getGraphicsConfiguration();
+        Rectangle scr = gc.getBounds();
+        Insets in = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+        Rectangle area = new Rectangle(scr.x + in.left, scr.y + in.top, scr.width - in.left - in.right, scr.height - in.top - in.bottom);
+        int width = Math.max(MIN_W, getWidth());
+        int x = w.x + w.width;
+        if (x + width > area.x + area.width) {
+            x = Math.min(w.x + w.width, area.x + area.width) - width;
+        }
+        int y = Math.max(area.y, w.y);
+        int bottom = Math.min(area.y + area.height, w.y + w.height);
+        return new Rectangle(x, y, width, Math.max(240, bottom - y));
+    }
+
+    private void dock() {
+        placing = true;
+        setBounds(dockBounds());
+        placing = false;
+    }
+
+    private static boolean onScreen(Point p) {
+        for (GraphicsDevice d : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
+            if (d.getDefaultConfiguration().getBounds().contains(p.x + 20, p.y + 20)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Let the app's keyboard shortcuts work while this window has focus */
+    private void copyShortcuts() {
+        InputMap from = ((JFrame) getOwner()).getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+        InputMap to = getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+        KeyStroke[] keys = from.allKeys();
+        if (keys != null) {
+            for (KeyStroke k : keys) {
+                to.put(k, from.get(k));
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- pieces
+
+    private static JScrollPane scroller(JComponent c, Color bg) {
+        JScrollPane s = new JScrollPane(c, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        s.setBorder(null);
+        s.getViewport().setBackground(bg);
+        s.getVerticalScrollBar().setUnitIncrement(16);
+        return s;
+    }
+
+    private static JPanel titled(String name, JComponent content, Color bg) {
+        JLabel l = new JLabel(name);
+        l.setFont(FONT_SMALL_BOLD);
+        l.setForeground(AlcTheme.textDim());
+        l.setBorder(new EmptyBorder(6, 10, 5, 10));
+        JPanel p = new JPanel(new BorderLayout());
+        p.setBackground(bg);
+        p.add(l, BorderLayout.NORTH);
+        p.add(content, BorderLayout.CENTER);
+        JPanel line = new JPanel();
+        line.setBackground(AlcTheme.line());
+        line.setPreferredSize(new Dimension(1, 1));
+        p.add(line, BorderLayout.SOUTH);
+        return p;
+    }
+
+    /** One brush: its icon in a square tile, the name in the tooltip */
+    private final class Tile extends JToggleButton {
+
+        final int index;
+        private boolean hover;
+
+        Tile(final AlcModule m) {
+            this.index = m.getIndex();
+            setToolTipText("<html><b>" + m.getName() + "</b>" + (m.getDescription() != null ? "<br>" + m.getDescription() : "") + "</html>");
+            setIcon(scaled(AlcUtil.getImageIcon(m.getIconUrl())));
+            setPreferredSize(new Dimension(TILE, TILE));
+            setFocusable(false);
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setRolloverEnabled(true);
+            addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    Alchemy.toolBar.selectCreate(index);
+                    getOwner().requestFocus();
+                }
+            });
+            addMouseListener(new MouseAdapter() {
+
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    hover = true;
+                    repaint();
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    hover = false;
+                    repaint();
+                }
+            });
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int w = getWidth(), h = getHeight();
+            if (isSelected() || hover) {
+                g2.setColor(AlcTheme.box());
+                g2.fillRoundRect(1, 1, w - 2, h - 2, 8, 8);
+            }
+            if (isSelected()) {
+                g2.setColor(AlcTheme.accent());
+                g2.setStroke(new BasicStroke(1.6f));
+                g2.drawRoundRect(1, 1, w - 3, h - 3, 8, 8);
+            }
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+
+    private static Icon scaled(ImageIcon icon) {
+        if (icon == null || icon.getIconWidth() <= 0) {
+            return icon;
+        }
+        int w = icon.getIconWidth(), h = icon.getIconHeight();
+        float k = (float) ICON / Math.max(w, h);
+        int nw = Math.round(w * k), nh = Math.round(h * k);
+        BufferedImage out = new BufferedImage(nw, nh, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        g.drawImage(icon.getImage(), 0, 0, nw, nh, null);
+        g.dispose();
+        return new ImageIcon(out);
+    }
+
+    /**
+     * A FlowLayout that reports the height of all its wrapped rows, so it works inside a
+     * scroll pane: tiles keep their size and move to the next row when the width runs out.
+     */
+    static final class WrapLayout extends FlowLayout {
+
+        WrapLayout(int align, int hgap, int vgap) {
+            super(align, hgap, vgap);
+        }
+
+        @Override
+        public Dimension preferredLayoutSize(Container target) {
+            return layoutSize(target, true);
+        }
+
+        @Override
+        public Dimension minimumLayoutSize(Container target) {
+            Dimension d = layoutSize(target, false);
+            d.width -= getHgap() + 1;
+            return d;
+        }
+
+        private Dimension layoutSize(Container target, boolean preferred) {
+            synchronized (target.getTreeLock()) {
+                Container scroll = SwingUtilities.getAncestorOfClass(JScrollPane.class, target);
+                int targetWidth = target.getSize().width;
+                if (scroll != null) {
+                    targetWidth = ((JScrollPane) scroll).getViewport().getWidth();
+                }
+                if (targetWidth <= 0) {
+                    targetWidth = Integer.MAX_VALUE;
+                }
+                Insets in = target.getInsets();
+                int hgap = getHgap(), vgap = getVgap();
+                int maxWidth = targetWidth - (in.left + in.right + hgap * 2);
+                Dimension dim = new Dimension(0, 0);
+                int rowWidth = 0, rowHeight = 0;
+                for (int i = 0; i < target.getComponentCount(); i++) {
+                    Component m = target.getComponent(i);
+                    if (!m.isVisible()) {
+                        continue;
+                    }
+                    Dimension d = preferred ? m.getPreferredSize() : m.getMinimumSize();
+                    if (rowWidth + d.width > maxWidth) {
+                        addRow(dim, rowWidth, rowHeight);
+                        rowWidth = 0;
+                        rowHeight = 0;
+                    }
+                    if (rowWidth != 0) {
+                        rowWidth += hgap;
+                    }
+                    rowWidth += d.width;
+                    rowHeight = Math.max(rowHeight, d.height);
+                }
+                addRow(dim, rowWidth, rowHeight);
+                dim.width += in.left + in.right + hgap * 2;
+                dim.height += in.top + in.bottom + vgap * 2;
+                if (scroll != null) {
+                    dim.width -= hgap + 1;
+                }
+                return dim;
+            }
+        }
+
+        private void addRow(Dimension dim, int rowWidth, int rowHeight) {
+            dim.width = Math.max(dim.width, rowWidth);
+            if (dim.height > 0) {
+                dim.height += getVgap();
+            }
+            dim.height += rowHeight;
+        }
+    }
+}

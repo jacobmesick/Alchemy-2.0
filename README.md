@@ -46,6 +46,9 @@ crackle-glazed celadon tile ([logo files](docs/logo)). (Earlier builds of this f
     random 45° doglegs and tiny part-like rectangles, and traces that pulse with the bass and shake on the beat
 - **Celadon theme**: the interface uses the logo's colours (dark lacquer, celadon green, gold for anything
   switched on). Settings > Theme switches back to Alchemy's classic grey (applies on restart).
+- **Brushes panel** (*Create* button or **K**): every brush as an icon tile in a side window that snaps to the
+  right of the main window (250 px to start, resizable - the tiles keep their size and wrap). The *Properties* box
+  under it shows the selected brush's settings. Right-click *Create* for the old brush list.
 - Toolbar rework: *Clear* moved to the right edge, away from the other tools.
 - Fix: startup no longer fails when no Affect modules are installed.
 

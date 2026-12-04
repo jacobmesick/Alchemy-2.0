@@ -61,9 +61,30 @@ public class AlcToolBarSubSection {
         return module;
     }
 
+    /** Kinseam: the controls in the order they were added - they may be on loan to the Brushes panel */
+    private final java.util.List<Component> controls = new java.util.ArrayList<Component>();
+
     /** The controls in this section */
     Component[] getControls() {
-        return contentPanel.getComponents();
+        return controls.toArray(new Component[controls.size()]);
+    }
+
+    /** Take back any controls the Brushes panel was showing */
+    void restoreControls() {
+        boolean moved = false;
+        for (Component c : controls) {
+            if (c.getParent() != contentPanel) {
+                moved = true;
+            }
+        }
+        if (!moved) {
+            return;
+        }
+        contentPanel.removeAll();
+        for (Component c : controls) {
+            contentPanel.add(c);
+        }
+        contentPanel.revalidate();
     }
 
     public AlcToolBarSubSection(final AlcModule module) {
@@ -139,6 +160,7 @@ public class AlcToolBarSubSection {
      * @param comp  The component to add
      */
     public void add(Component comp) {
+        controls.add(comp);
         contentPanel.add(comp);
         AlcMidiMap.get().register(module.getName(), comp);
         contentWidth = contentPanel.getLayout().preferredLayoutSize(contentPanel).width;
@@ -148,7 +170,10 @@ public class AlcToolBarSubSection {
      * @param comp  The component to remove
      */
     public void remove(Component comp) {
-        contentPanel.remove(comp);
+        controls.remove(comp);
+        if (comp.getParent() != null) {
+            comp.getParent().remove(comp);
+        }
         contentWidth = contentPanel.getLayout().preferredLayoutSize(panel).width;
     }
 

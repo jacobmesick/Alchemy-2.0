@@ -20,6 +20,7 @@
 package org.alchemy.core;
 
 import java.awt.Component;
+import javax.swing.SwingUtilities;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.net.URL;
@@ -28,6 +29,12 @@ class AlcPopupButton extends AlcButton implements AlcPopupInterface, AlcConstant
 
     
     private AlcPopupMenu popup;
+    /** Kinseam: if set, a left click runs this instead (right click still shows the menu) */
+    private Runnable opener;
+
+    void setOpener(Runnable opener) {
+        this.opener = opener;
+    }
 
     /** Creates a new instance of AlcPopupButton */
     AlcPopupButton(String text, String toolTip, URL iconUrl) {
@@ -44,6 +51,10 @@ class AlcPopupButton extends AlcButton implements AlcPopupInterface, AlcConstant
             @Override
             public void mousePressed(MouseEvent e) {
 
+                if (opener != null && !SwingUtilities.isRightMouseButton(e)) {
+                    opener.run();
+                    return;
+                }
                 if (popup.clickOk) {
                     popup.clickOk = false;
                     popup.show(e.getComponent(), 0, AlcPopupMenu.uiPopupMenuY);

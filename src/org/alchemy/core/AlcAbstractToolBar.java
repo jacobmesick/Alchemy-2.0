@@ -55,6 +55,18 @@ public abstract class AlcAbstractToolBar extends JPanel implements AlcConstants 
     void removeSubToolBarSection(int index) {
     }
 
+    /** Kinseam: choose a Create module (brush) */
+    void selectCreate(int index) {
+    }
+
+    /** Kinseam: the Brushes panel opened or closed */
+    void brushPanelChanged() {
+    }
+
+    /** Kinseam: open the Brushes panel if it was open last time */
+    void openBrushPanelAtStartup() {
+    }
+
     void refreshColorButton() {
     }
 

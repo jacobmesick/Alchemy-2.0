@@ -40,6 +40,9 @@ public class AlcSubToggleButton extends JToggleButton implements AlcConstants {
             // Set the rollover - selected icon
             URL rolloverSelectedIconUrl = AlcUtil.appendStringToUrl(iconUrl, "-on-over");
             this.setRolloverSelectedIcon(AlcUtil.getImageIcon(rolloverSelectedIconUrl));
+        } else {
+            // Kinseam: text-only switches get a small box that shows whether they are on
+            this.setIcon(new Check());
         }
 
         this.setFont(FONT_SMALL);
@@ -50,5 +53,34 @@ public class AlcSubToggleButton extends JToggleButton implements AlcConstants {
         this.setBorderPainted(false);    // Draw the button shape
         this.setContentAreaFilled(false);  // Draw the background behind the button
         this.setFocusPainted(false);       // Draw the highlight when focused
+    }
+
+    /** A small check box drawn in the theme's colours: gold and ticked when on */
+    private static final class Check implements javax.swing.Icon {
+
+        public int getIconWidth() {
+            return 11;
+        }
+
+        public int getIconHeight() {
+            return 11;
+        }
+
+        public void paintIcon(java.awt.Component c, java.awt.Graphics g, int x, int y) {
+            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            boolean on = ((javax.swing.AbstractButton) c).isSelected();
+            if (on) {
+                g2.setColor(AlcTheme.accent());
+                g2.fillRoundRect(x, y, 10, 10, 3, 3);
+                g2.setColor(AlcTheme.CELADON ? AlcTheme.LACQUER : java.awt.Color.WHITE);
+                g2.setStroke(new java.awt.BasicStroke(1.6f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+                g2.drawPolyline(new int[]{x + 2, x + 4, x + 8}, new int[]{y + 5, y + 7, y + 3}, 3);
+            } else {
+                g2.setColor(AlcTheme.textDim());
+                g2.drawRoundRect(x, y, 10, 10, 3, 3);
+            }
+            g2.dispose();
+        }
     }
 }

@@ -211,6 +211,13 @@ public class Alchemy implements AlcConstants {
         
 
         window.setVisible(true);
+        // Kinseam: the Brushes panel, docked to the right of the window
+        javax.swing.SwingUtilities.invokeLater(new Runnable() {
+
+            public void run() {
+                toolBar.openBrushPanelAtStartup();
+            }
+        });
 
         
 
