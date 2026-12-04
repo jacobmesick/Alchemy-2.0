@@ -41,7 +41,7 @@ import org.alchemy.core.*;
 public class RibbonShapes extends AlcModule implements AlcConstants {
 
     /** Kinseam: Music and React */
-    private final AlcMusic music = new AlcMusic();
+    private final AlcMusic music = new AlcMusic(this);
     private float lastRX, lastRY;
 
     private int ribbonAmount = 1;

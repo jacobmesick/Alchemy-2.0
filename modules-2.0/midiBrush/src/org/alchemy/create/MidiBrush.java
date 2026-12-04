@@ -27,7 +27,7 @@ import org.alchemy.core.*;
 public class MidiBrush extends AlcModule {
 
     /** Kinseam: Music and React */
-    private final AlcMusic music = new AlcMusic();
+    private final AlcMusic music = new AlcMusic(this);
 
     // Parameter indexes
     private static final int SIZE = 0, JITTER = 1, HUE = 2, OPACITY = 3, SYMMETRY = 4;

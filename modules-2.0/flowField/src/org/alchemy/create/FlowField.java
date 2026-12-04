@@ -22,7 +22,7 @@ import org.alchemy.core.*;
 public class FlowField extends AlcModule {
 
     /** Kinseam: Music and React */
-    private final AlcMusic music = new AlcMusic();
+    private final AlcMusic music = new AlcMusic(this);
 
     private int density = 6;      // particles per dab
     private int length = 60;      // steps per particle

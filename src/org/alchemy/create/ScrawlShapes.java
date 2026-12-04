@@ -31,7 +31,7 @@ import org.alchemy.core.*;
 public class ScrawlShapes extends AlcModule {
 
     /** Kinseam: Music and React */
-    private final AlcMusic music = new AlcMusic();
+    private final AlcMusic music = new AlcMusic(this);
 
     private Point oldP;
     private int count = 0;

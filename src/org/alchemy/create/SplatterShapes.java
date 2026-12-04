@@ -39,7 +39,7 @@ import org.alchemy.core.*;
 public class SplatterShapes extends AlcModule {
 
     /** Kinseam: Music and React */
-    private final AlcMusic music = new AlcMusic();
+    private final AlcMusic music = new AlcMusic(this);
 
     private Point2D.Float start;
     private Point2D.Float end;

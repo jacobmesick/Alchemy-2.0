@@ -31,7 +31,7 @@ import org.alchemy.core.*;
 public class PressureShapes extends AlcModule {
 
     /** Kinseam: Music and React */
-    private final AlcMusic music = new AlcMusic();
+    private final AlcMusic music = new AlcMusic(this);
 
     private AlcToolBarSubSection subToolBarSection;
     private int pressureAmount;

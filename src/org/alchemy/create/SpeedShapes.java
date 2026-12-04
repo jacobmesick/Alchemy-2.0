@@ -33,7 +33,7 @@ import javax.swing.event.ChangeListener;
 public class SpeedShapes extends AlcModule implements AlcConstants {
 
     /** Kinseam: Music and React */
-    private final AlcMusic music = new AlcMusic();
+    private final AlcMusic music = new AlcMusic(this);
 
     private Point oldP;
     private int multiplier = 15;

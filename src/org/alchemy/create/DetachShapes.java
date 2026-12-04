@@ -31,7 +31,7 @@ import org.alchemy.core.*;
 public class DetachShapes extends AlcModule {
 
     /** Kinseam: Music and React */
-    private final AlcMusic music = new AlcMusic();
+    private final AlcMusic music = new AlcMusic(this);
 
     private double x = 100;
     private double y = 100;

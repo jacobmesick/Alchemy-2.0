@@ -39,7 +39,7 @@ import javax.swing.event.ChangeListener;
 public class TypeShapes extends AlcModule implements AlcConstants {
 
     /** Kinseam: Music and React */
-    private final AlcMusic music = new AlcMusic();
+    private final AlcMusic music = new AlcMusic(this);
 
     // SHAPE GENERATION
     private String fonts[];

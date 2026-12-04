@@ -35,7 +35,7 @@ import java.awt.geom.Line2D;
 public class Shapes extends AlcModule implements AlcConstants {
 
     /** Kinseam: Music and React */
-    private final AlcMusic music = new AlcMusic();
+    private final AlcMusic music = new AlcMusic(this);
 
     private boolean straightShapes = false;
     private boolean firstClick = true;
