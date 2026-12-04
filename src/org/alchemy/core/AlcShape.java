@@ -50,6 +50,20 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     /** Kinseam Live Mirror: the stroke has been looked at (strokes Mirror copied itself are marked too) */
     transient boolean mirrorChecked;
 
+    /** Kinseam: draw this stroke again through each of these transforms (Mirror) - the copies
+     *  follow the stroke as it moves, changes colour or fades. null for none. */
+    public void setMirror(AffineTransform[] m) {
+        if (m != mirror) {
+            mirror = m;
+            changes++;
+        }
+        mirrorChecked = true;
+    }
+
+    public AffineTransform[] getMirror() {
+        return mirror;
+    }
+
     /** Kinseam: the area this stroke paints, line width and any mirrored copies included */
     Rectangle2D drawBounds() {
         Rectangle2D b = path.getBounds2D();

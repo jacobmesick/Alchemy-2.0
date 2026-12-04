@@ -48,6 +48,9 @@ public class TransientStamp extends AlcModule implements AlcConstants {
     private boolean randomShape = true;
     private boolean drumColours = false;
     private boolean alongPath = true;   // rotate to follow the stroke direction
+    private boolean onPen = true;       // also stamp steadily along the pen while drawing
+    private int spacing = 50;           // px between pen stamps
+    private float sincePenStamp = 0;
 
     // -------------------------------------------------------------- State
     private static class Hit {
@@ -202,6 +205,18 @@ public class TransientStamp extends AlcModule implements AlcConstants {
                 onHat = v == 1;
             }
         }));
+        subToolBarSection.add(toggle("Pen", "Stamp along the pen as you draw (drum hits still add bigger stamps)", onPen, new IntSetter() {
+
+            public void set(int v) {
+                onPen = v == 1;
+            }
+        }));
+        subToolBarSection.add(slider("Spacing", "Pixels between stamps along the pen", 10, 300, spacing, new IntSetter() {
+
+            public void set(int v) {
+                spacing = v;
+            }
+        }));
         subToolBarSection.add(slider("Size", "Stamp size in pixels", 5, 400, size, new IntSetter() {
 
             public void set(int v) {
@@ -267,6 +282,7 @@ public class TransientStamp extends AlcModule implements AlcConstants {
         path.clear();
         path.add(pen);
         walkPos = 0;
+        sincePenStamp = 0;
         stamp(pen, penAngle, AlcAudio.KICK, 0.8f);
         canvas.requestRedraw();
     }
@@ -276,6 +292,15 @@ public class TransientStamp extends AlcModule implements AlcConstants {
         Point2D.Float p = new Point2D.Float(e.getX(), e.getY());
         if (lastPen != null && p.distance(lastPen) >= 3) {
             penAngle = (float) Math.atan2(p.y - lastPen.y, p.x - lastPen.x);
+            // Pen: a steady stamp every Spacing pixels, a little smaller than a drum hit
+            if (onPen) {
+                sincePenStamp += (float) p.distance(lastPen);
+                if (sincePenStamp >= spacing) {
+                    sincePenStamp = 0;
+                    stamp(p, penAngle, AlcAudio.KICK, 0.45f);
+                    canvas.requestRedraw();
+                }
+            }
             lastPen = p;
             path.add(p);
         }

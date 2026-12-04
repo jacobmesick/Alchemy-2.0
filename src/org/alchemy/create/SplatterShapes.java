@@ -41,6 +41,12 @@ public class SplatterShapes extends AlcModule {
     private Point2D.Float start;
     private Point2D.Float end;
     private float newSizeInfluence,  midPointPush,  maxLineWidth,  size;
+
+    /** Kinseam: splatters are built from lines - in the solid style they fill the canvas */
+    @Override
+    protected int requiredStyle() {
+        return STYLE_STROKE;
+    }
     private AlcToolBarSubSection subToolBarSection;
     private int initialSize = 50;
     private int drips = 10;

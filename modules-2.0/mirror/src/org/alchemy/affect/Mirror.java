@@ -53,6 +53,8 @@ public class Mirror extends AlcModule implements AlcConstants {
     private boolean firstSelect = false;
     /** The copies made of every shape, rebuilt when the settings or centre change */
     private List<AffineTransform> transforms = new ArrayList<AffineTransform>();
+    /** The transforms as handed to strokes (one array per mirror setup) */
+    private AffineTransform[] transformArray;
     private int builtFor = Integer.MIN_VALUE;
 
     /** Creates a new instance of Mirror */
@@ -177,7 +179,7 @@ public class Mirror extends AlcModule implements AlcConstants {
         horizontalAxis = baseHorizontalAxis;
         verticalAxis = baseVerticalAxis;
         buildTransforms();
-        AlcCanvas.liveMirror = transforms.isEmpty() ? null : transforms.toArray(new AffineTransform[transforms.size()]);
+        AlcCanvas.liveMirror = transforms.isEmpty() ? null : transformArray;
     }
 
     @Override
@@ -194,6 +196,7 @@ public class Mirror extends AlcModule implements AlcConstants {
         }
         builtFor = key;
         transforms = new ArrayList<AffineTransform>();
+        transformArray = null;
         double cx = horizontalAxis, cy = verticalAxis;
         if (kaleidoscope) {
             for (int k = 1; k < segments; k++) {
@@ -226,6 +229,7 @@ public class Mirror extends AlcModule implements AlcConstants {
                 transforms.add(hv);
             }
         }
+        transformArray = transforms.toArray(new AffineTransform[transforms.size()]);
     }
 
     @Override
@@ -245,55 +249,13 @@ public class Mirror extends AlcModule implements AlcConstants {
             return;
         }
         buildTransforms();
-        int copies = transforms.size();
-        if (copies == 0) {
-            return;
-        }
-        int numOfCreateShapes = canvas.createShapes.size();
-        for (int i = 0; i < numOfCreateShapes; i++) {
+        // Kinseam: no copies - each stroke is told to draw itself through the mirror's
+        // transforms, so its reflections move, sparkle, fade and change colour with it
+        AffineTransform[] arr = transforms.isEmpty() ? null : transformArray;
+        for (int i = 0; i < canvas.createShapes.size(); i++) {
             AlcShape shape = canvas.createShapes.get(i);
-            GeneralPath originalPath = shape.getPath();
-            ArrayList<Point2D.Float> spine = shape.getSpine();
-            for (int c = 0; c < copies; c++) {
-                AffineTransform t = transforms.get(c);
-                int index = i * copies + c;
-                GeneralPath path = new GeneralPath(originalPath);
-                path.transform(t);
-
-                if (canvas.affectShapes.size() == index) {
-                    // ADD
-                    AlcShape cloneShape;
-                    if (shape.hasSpine()) {
-                        cloneShape = shape.customClone(transformSpine(spine, t), shape.getSpineWidth());
-                    } else {
-                        cloneShape = shape.customClone(path);
-                    }
-                    GradientPaint gp = cloneShape.getGradientPaint();
-                    if (gp != null) {
-                        cloneShape.setGradientPaint(transformGradient(gp, t));
-                    }
-                    canvas.affectShapes.add(cloneShape);
-                } else if (index < canvas.affectShapes.size()) {
-                    // REPLACE
-                    AlcShape thisShape = canvas.affectShapes.get(index);
-                    thisShape.setPath(path);
-                    thisShape.setStyle(shape.getStyle());
-                    // keep the copies in step with brushes that change colour, fade or swell
-                    if (thisShape.getAlpha() != shape.getAlpha()) {
-                        thisShape.setAlpha(shape.getAlpha());
-                    }
-                    if (thisShape.getColor().getRGB() != shape.getColor().getRGB()) {
-                        thisShape.setColor(shape.getColor());
-                    }
-                    if (thisShape.getLineWidth() != shape.getLineWidth()) {
-                        thisShape.setLineWidth(shape.getLineWidth());
-                    }
-                    if (thisShape.hasSpine()) {
-                        thisShape.setSpine(transformSpine(spine, t));
-                    }
-                    // Make sure the points tally is up to date
-                    thisShape.setTotalPoints(shape.getTotalPoints());
-                }
+            if (shape.getMirror() != arr) {
+                shape.setMirror(arr);
             }
         }
     }

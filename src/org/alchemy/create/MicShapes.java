@@ -33,7 +33,8 @@ import javax.swing.event.ChangeListener;
  */
 public class MicShapes extends AlcModule implements AlcConstants {
 
-    private AlcMicrophone micIn;
+    /** Kinseam: the shared Audio input (the same capture every brush listens to) */
+    private float[] wave;
     private Point2D.Float lastPt;
     private float volume;
     private AlcToolBarSubSection subToolBarSection;
@@ -45,23 +46,18 @@ public class MicShapes extends AlcModule implements AlcConstants {
 
     @Override
     protected void setup() {
-        // Create a new MicInput Object with a buffer of 10
-        micIn = new AlcMicrophone(2);
-        micIn.start();
+        audio.use();
         createSubToolBarSection();
         toolBar.addSubToolBarSection(subToolBarSection);
     }
 
     @Override
     protected void deselect() {
-        micIn.stop();
-        micIn = null;
     }
 
     @Override
     protected void reselect() {
-        micIn = new AlcMicrophone(2);
-        micIn.start();
+        audio.use();
         toolBar.addSubToolBarSection(subToolBarSection);
     }
 
@@ -92,7 +88,7 @@ public class MicShapes extends AlcModule implements AlcConstants {
         final float levelOffset = 0.02F;
         volume = initialSliderValue * levelOffset;
         final AlcSubSlider volumeSlider = new AlcSubSlider("Volume", 0, 100, initialSliderValue);
-        volumeSlider.setToolTipText("Adjust the microphone input volume");
+        volumeSlider.setToolTipText("How strongly the sound shapes the line (the input itself is set in Audio)");
         volumeSlider.addChangeListener(
                 new ChangeListener() {
 
@@ -133,15 +129,10 @@ public class MicShapes extends AlcModule implements AlcConstants {
             
             // SHAKE MODE
             if (shake) {
-                byte[] buffer = micIn.getBuffer();
-                //int[] samples = micIn.getSamples();
-                //Point2D.Float pt = rightAngle(p, lastPt,  micIn.getMicLevel() * 2);
-                double thisLevel;
-                if (buffer[0] == 0) {
-                    thisLevel = micLevel;
-                } else {
-                    thisLevel = buffer[0] * micLevel;
-                }
+                // the newest sample of the waveform pushes the line sideways
+                wave = audio.getWaveform(wave);
+                float sample = wave.length > 0 ? wave[wave.length - 1] : 0;
+                double thisLevel = sample * 30 * (0.3 + audio.getLevel()) + micLevel * 0.2;
 
                 Point2D.Float pt = AlcShape.rightAngle(p, lastPt, thisLevel * volume);
                 currentShape.curveTo(pt);
@@ -176,7 +167,8 @@ public class MicShapes extends AlcModule implements AlcConstants {
         }
     }
 
+    /** Loudness of the shared Audio input as a line width (about 0-40 px at full volume) */
     private float getMicLevel() {
-        return (float) micIn.getMicLevel() * 2;
+        return audio.getLevel() * 40;
     }
 }

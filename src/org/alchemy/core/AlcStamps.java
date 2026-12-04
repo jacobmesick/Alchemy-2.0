@@ -29,6 +29,8 @@ public final class AlcStamps {
 
     private static List<GeneralPath> cache;
     private static long cacheStamp = -1;
+    /** Kinseam: when the folder was last looked at - not on every single stamp */
+    private static long lastCheck = 0;
 
     private AlcStamps() {
     }
@@ -36,6 +38,11 @@ public final class AlcStamps {
     /** All stamps (cached; re-read when the folder changes). */
     public static synchronized List<GeneralPath> get() {
         File dir = new File("shapes");
+        long now = System.currentTimeMillis();
+        if (cache != null && now - lastCheck < 2000) {
+            return cache;
+        }
+        lastCheck = now;
         long stamp = folderStamp(dir);
         if (cache == null || stamp != cacheStamp) {
             cache = Collections.unmodifiableList(load(dir));

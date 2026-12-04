@@ -326,17 +326,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             for (int j = 0; j < activeShapeList.length; j++) {
                 for (int i = 0; i < activeShapeList[j].size(); i++) {
                     AlcShape currentShape = (AlcShape) activeShapeList[j].get(i);
-                    // LINE
-                    if (currentShape.style == STYLE_STROKE) {
-                        //g2.setStroke(new BasicStroke(currentShape.lineWidth, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_BEVEL));
-                        g2.setStroke(new BasicStroke(currentShape.lineWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_BEVEL));
-                        g2.setPaint(currentShape.getPaint());
-                        g2.draw(currentShape.path);
-                    // SOLID
-                    } else {
-                        g2.setPaint(currentShape.getPaint());
-                        g2.fill(currentShape.path);
-                    }
+                    // Kinseam: the same drawing as everywhere else, Mirror copies included
+                    AlcParallel.drawShape(g2, currentShape);
                 }
             }
         }

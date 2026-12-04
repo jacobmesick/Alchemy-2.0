@@ -55,6 +55,35 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     private AlcSettingsWindow autoWindow, motionWindow;
     /** Kinseam: the Create menu items, so presets can switch brush from MIDI */
     private final java.util.List<AlcRadioButtonMenuItem> createMenuItems = new java.util.ArrayList<AlcRadioButtonMenuItem>();
+    /** Kinseam: the Style button, locked for brushes that need one style */
+    private AlcToggleButton styleButton;
+    private int styleBeforeLock = 0;
+
+    /** Set and grey out the Style button for a brush that needs one style; free it again after */
+    private void applyRequiredStyle(AlcModule m) {
+        if (styleButton == null) {
+            return;
+        }
+        int need = m.requiredStyle();
+        if (need != 0) {
+            if (styleBeforeLock == 0) {
+                styleBeforeLock = Alchemy.canvas.getStyle();
+            }
+            Alchemy.canvas.setStyle(need);
+            styleButton.setSelected(need == STYLE_FILL);
+            styleButton.setEnabled(false);
+            styleButton.setToolTipText(m.getName() + " only draws in this style");
+        } else if (!styleButton.isEnabled()) {
+            styleButton.setEnabled(true);
+            styleButton.setToolTipText(getS("styleDescription"));
+            if (styleBeforeLock != 0) {
+                Alchemy.canvas.setStyle(styleBeforeLock);
+                styleButton.setSelected(styleBeforeLock == STYLE_FILL);
+            }
+            styleBeforeLock = 0;
+        }
+    }
+
     /** Kinseam: the colour palette as its own bar along the bottom of the window */
     private JPanel colorBar;
     private boolean colorBarVisible, colorBarKeyedOn;
@@ -154,6 +183,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
             return;
         }
         AlcModule m = Alchemy.plugins.creates[i];
+        applyRequiredStyle(m);
         javax.swing.ImageIcon icon = AlcUtil.getImageIcon(m.getIconUrl());
         if (icon != null && icon.getIconWidth() > 0) {
             int w = Math.max(28, icon.getIconWidth() + 6), h = Math.max(24, icon.getIconHeight());
@@ -903,9 +933,13 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         //////////////////////////////////////////////////////////////
         String styleTitle = getS("styleTitle");
         final AlcToggleButton styleButton = new AlcToggleButton();
+        this.styleButton = styleButton;
         AbstractAction styleAction = new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
+                if (!styleButton.isEnabled()) {
+                    return;   // Kinseam: the brush needs one style (the S key does nothing too)
+                }
                 Alchemy.canvas.toggleStyle();
                 // Only toogle the button manually if it is triggered by a key
                 if (!e.getSource().getClass().getName().endsWith("AlcToggleButton")) {

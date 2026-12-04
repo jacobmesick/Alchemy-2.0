@@ -117,6 +117,15 @@ public abstract class AlcModule implements AlcConstants {
     protected void cleared() {
     }
 
+    /**
+     * Kinseam: a brush that only works in one line style returns it here
+     * ({@link AlcConstants#STYLE_STROKE} or {@link AlcConstants#STYLE_FILL}); the Style button
+     * is then set to it and greyed out while the brush is in use. 0 (the default): any style.
+     */
+    protected int requiredStyle() {
+        return 0;
+    }
+
     /** Called after all shapes are commited to the buffer.
      * <p>
      * To keep things speedy, shapes are committed to an image buffer when possible

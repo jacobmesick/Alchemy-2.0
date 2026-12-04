@@ -472,22 +472,34 @@ public class TypeShapes extends AlcModule implements AlcConstants {
         oldP = p;
     }
 
+    /** Kinseam: distance drawn since the last letter */
+    private float sinceLetter = 0;
+
     @Override
     public void mouseDragged(MouseEvent e) {
         Point p = e.getPoint();
-
-        if (mouseFirstRun) {
-            mouseDelayTime = System.currentTimeMillis();
-            mouseFirstRun = false;
-            makeDragShape(p);
-        } else {
-            // If enough time has elapsed
-            if (System.currentTimeMillis() - mouseDelayTime >= mouseDelayGap) {
-                mouseDelayTime = System.currentTimeMillis();
-                makeDragShape(p);
-            }
+        if (oldP == null) {
+            oldP = p;
+        }
+        // Kinseam: a letter every few pixels (spaced by its size), so slow drawing stamps too
+        float speed = getCursorSpeed(p, oldP);
+        sinceLetter += (float) p.distance(oldP);
+        int fontSize = letterSize(speed);
+        if (sinceLetter >= Math.max(6, fontSize * 0.45f)) {
+            sinceLetter = 0;
+            makeMouseShape(p, fontSize);
         }
         oldP = p;
+    }
+
+    /** Letter size: pen pressure sets it (Size slider at full pressure), speed adds a little */
+    private int letterSize(float speed) {
+        float base = size * 24f;
+        float k = 1f;
+        if (canvas.getPenType() == PEN_STYLUS) {
+            k = 0.25f + 1.1f * Math.min(1f, canvas.getPenPressure());
+        }
+        return Math.max(8, Math.round(base * k + speed * size * 0.4f));
     }
 
     @Override
@@ -497,6 +509,7 @@ public class TypeShapes extends AlcModule implements AlcConstants {
     }
 
     private void makePressShape(Point p, int fontSize) {
+        sinceLetter = 0;
         makeMouseShape(p, fontSize);
     }
 

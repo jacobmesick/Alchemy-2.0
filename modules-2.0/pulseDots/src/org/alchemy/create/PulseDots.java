@@ -56,12 +56,14 @@ public class PulseDots extends AlcModule implements AlcConstants {
     private int trailLength = 25;
     private int fadeLength = 5;
     private boolean rainbow = false;
+    private boolean pressure = true;   // pen pressure sets the dot size along the stroke
     private Color startColor = new Color(255, 0, 0);
     private Color endColor = new Color(0, 60, 255);
 
     // ------------------------------------------------------------ Strokes
     private static class Stroke {
         float[] xs, ys, cum;           // resampled path and cumulative length
+        float[] ps;                    // pen pressure at each point (1 with a mouse)
         float length;
         float phase = 0;               // how far the dots have travelled
         float age = 0;
@@ -72,6 +74,12 @@ public class PulseDots extends AlcModule implements AlcConstants {
     }
     private final List<Stroke> strokes = new ArrayList<Stroke>();   // newest first
     private final List<Point2D.Float> drawing = new ArrayList<Point2D.Float>();
+    private final List<Float> drawingP = new ArrayList<Float>();
+
+    /** The pen's pressure now, or -1 for a mouse */
+    private float penPressure() {
+        return canvas.getPenType() == PEN_STYLUS ? Math.max(0f, Math.min(1f, canvas.getPenPressure())) : -1f;
+    }
     private AlcShape preview;
     private final Random random = new Random();
 
@@ -199,6 +207,12 @@ public class PulseDots extends AlcModule implements AlcConstants {
                 dotSize = v;
             }
         }));
+        subToolBarSection.add(toggle("Pressure", "Pen pressure sets the dot size along the stroke: light small, firm big", pressure, new IntSetter() {
+
+            public void set(int v) {
+                pressure = v == 1;
+            }
+        }));
         subToolBarSection.add(slider("Spacing", "Distance between dots (applies to new strokes)", 4, 80, spacing, new IntSetter() {
 
             public void set(int v) {
@@ -267,7 +281,9 @@ public class PulseDots extends AlcModule implements AlcConstants {
     @Override
     public void mousePressed(MouseEvent e) {
         drawing.clear();
+        drawingP.clear();
         drawing.add(new Point2D.Float(e.getX(), e.getY()));
+        drawingP.add(penPressure());
         preview = new AlcShape(new Point2D.Float(e.getX(), e.getY()));
         preview.setStyle(STYLE_STROKE);
         preview.setLineWidth(1);
@@ -282,6 +298,7 @@ public class PulseDots extends AlcModule implements AlcConstants {
         Point2D.Float last = drawing.get(drawing.size() - 1);
         if (p.distance(last) >= 2) {
             drawing.add(p);
+            drawingP.add(penPressure());
             if (preview != null) {
                 preview.curveTo(p);
             }
@@ -321,7 +338,10 @@ public class PulseDots extends AlcModule implements AlcConstants {
         s.xs = new float[n];
         s.ys = new float[n];
         s.cum = new float[n];
+        s.ps = new float[n];
         for (int i = 0; i < n; i++) {
+            float pr = i < drawingP.size() ? drawingP.get(i) : -1f;
+            s.ps[i] = pr < 0 ? 1f : pr;   // a mouse draws at full size
             s.xs[i] = drawing.get(i).x;
             s.ys[i] = drawing.get(i).y;
             s.cum[i] = i == 0 ? 0 : s.cum[i - 1] + (float) drawing.get(i).distance(drawing.get(i - 1));
@@ -411,6 +431,15 @@ public class PulseDots extends AlcModule implements AlcConstants {
         canvas.requestRedraw();
     }
 
+    /** Dot size at a point of the stroke: light pressure small, firm pressure big */
+    private float size(Stroke s, int k, float f, float base) {
+        if (!pressure || s.ps == null) {
+            return base;
+        }
+        float p = s.ps[k] + (s.ps[Math.min(k + 1, s.ps.length - 1)] - s.ps[k]) * f;
+        return base * (0.3f + 1.4f * p);
+    }
+
     /** Position, size and colour every dot of a stroke. */
     private void updateStroke(Stroke s, float move, float grow) {
         s.phase = (s.phase + move) % s.length;
@@ -427,7 +456,7 @@ public class PulseDots extends AlcModule implements AlcConstants {
         float[] hsb = Color.RGBtoHSB(base.getRed(), base.getGreen(), base.getBlue(), null);
         float v = variation / 100f;
         int alpha = Math.round(s.baseAlpha * fade);
-        float size = dotSize * (grow <= 0 ? 1f : grow);
+        float baseSize = dotSize * (grow <= 0 ? 1f : grow);
 
         for (int i = 0; i < count; i++) {
             float dist = (i * gap + s.phase) % s.length;
@@ -437,6 +466,7 @@ public class PulseDots extends AlcModule implements AlcConstants {
             float x = s.xs[k] + (s.xs[k + 1] - s.xs[k]) * f;
             float y = s.ys[k] + (s.ys[k + 1] - s.ys[k]) * f;
             double angle = Math.atan2(s.ys[k + 1] - s.ys[k], s.xs[k + 1] - s.xs[k]);
+            float size = this.size(s, k, f, baseSize);
 
             GeneralPath path;
             if (dashes) {
