@@ -37,6 +37,7 @@ class AlcSpoutPanel extends JDialog {
 
     AlcSpoutPanel(java.awt.Frame owner) {
         super(owner, "Spout", false);
+        AlcWindowMemory.remember(this, "spout");
         setResizable(false);
         JPanel p = new JPanel(new GridBagLayout());
         p.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
@@ -200,7 +201,7 @@ class AlcSpoutPanel extends JDialog {
     }
 
     void open() {
-        setLocationRelativeTo(getOwner());
+        AlcWindowMemory.place(this, "spout", false);   // Kinseam: where it was last time
         setVisible(true);
         refresh.start();
     }

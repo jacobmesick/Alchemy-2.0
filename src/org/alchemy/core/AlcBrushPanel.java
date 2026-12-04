@@ -149,6 +149,11 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
                 }
                 if (docked && (getX() != d.x || getY() != d.y)) {
                     dock();
+                } else if (!docked) {
+                    // Kinseam: a floating panel reopens where it was left
+                    PREFS.putInt("x", getX());
+                    PREFS.putInt("y", getY());
+                    AlcWindowMemory.flushSoon();
                 }
             }
 
@@ -164,6 +169,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
                     userHeight = getHeight();
                     PREFS.putInt("height", userHeight);
                 }
+                AlcWindowMemory.flushSoon();
                 grid.revalidate();
                 if (docked) {
                     dock();
@@ -217,6 +223,11 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             if (!onScreen(p)) {
                 docked = true;
                 dock();
+            } else {
+                // floating: back where it was left, at the size it was
+                placing = true;
+                setBounds(p.x, p.y, getWidth(), userHeight > 0 ? userHeight : getHeight());
+                placing = false;
             }
         }
         setVisible(true);

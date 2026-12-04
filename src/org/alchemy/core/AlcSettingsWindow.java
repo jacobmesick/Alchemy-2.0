@@ -32,6 +32,7 @@ final class AlcSettingsWindow extends JDialog {
 
     AlcSettingsWindow(String title, String help) {
         super(Alchemy.window, title, false);
+        AlcWindowMemory.remember(this, "settings." + title);
         JPanel root = new JPanel(new BorderLayout(0, 10));
         root.setBorder(BorderFactory.createEmptyBorder(12, 12, 8, 12));
         root.add(new JLabel("<html>" + help + "</html>"), BorderLayout.NORTH);
@@ -92,7 +93,7 @@ final class AlcSettingsWindow extends JDialog {
 
     void open() {
         pack();
-        setLocationRelativeTo(Alchemy.window);
+        AlcWindowMemory.place(this, "settings." + getTitle(), false);   // Kinseam: where it was last time
         setVisible(true);
     }
 

@@ -48,6 +48,7 @@ class AlcAudioPanel extends JDialog {
 
     AlcAudioPanel(java.awt.Frame owner) {
         super(owner, "Audio", false);
+        AlcWindowMemory.remember(this, "audio");
         setResizable(false);
 
         JPanel p = new JPanel(new GridBagLayout());
@@ -174,7 +175,7 @@ class AlcAudioPanel extends JDialog {
         if (audio.getInputName() != null) {
             inputBox.setSelectedItem(audio.getInputName());
         }
-        setLocationRelativeTo(getOwner());
+        AlcWindowMemory.place(this, "audio", false);   // Kinseam: where it was last time
         setVisible(true);
         refresh.start();
     }

@@ -32,6 +32,7 @@ final class AlcLayersPanel extends JDialog {
 
     AlcLayersPanel(java.awt.Frame owner) {
         super(owner, "Layers - stroke limit", false);
+        AlcWindowMemory.remember(this, "layers");
         final AlcLayerLimit lim = AlcLayerLimit.get();
 
         final JCheckBox on = new JCheckBox("Keep only the newest strokes", lim.isEnabled());
@@ -164,7 +165,7 @@ final class AlcLayersPanel extends JDialog {
 
     void open() {
         refresh();
-        setLocationRelativeTo(getOwner());
+        AlcWindowMemory.place(this, "layers", false);   // Kinseam: where it was last time
         setVisible(true);
     }
 }

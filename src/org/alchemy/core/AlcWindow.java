@@ -96,7 +96,7 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
             Dimension savedWindowSize = new Dimension(Alchemy.preferences.canvasSize.width, Alchemy.preferences.canvasSize.height);
 
             // Make sure the window is not too big or too small
-            if (savedWindowSize.width <= currentWindowSize.width && savedWindowSize.height <= currentWindowSize.height && savedWindowSize.width >= minWindowSize.width && savedWindowSize.height >= minWindowSize.width) {
+            if (savedWindowSize.width <= currentWindowSize.width && savedWindowSize.height <= currentWindowSize.height && savedWindowSize.width >= minWindowSize.width && savedWindowSize.height >= minWindowSize.height) {   // Kinseam: the height was compared with the minimum width
                 windowSize = savedWindowSize;
                 windowSet = true;
             }
@@ -549,6 +549,62 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
             exit();
             return true;
         }
+    }
+
+    /** Kinseam: save where the window is now (called on every move, resize and maximise) */
+    void rememberPlace() {
+        if (!isShowing() || Alchemy.preferences.simpleToolBar) {
+            return;
+        }
+        boolean fs = isFullscreen();
+        boolean max = (getExtendedState() & MAXIMIZED_BOTH) == MAXIMIZED_BOTH;
+        AlcWindowMemory.putBoolean("main.fullscreen", fs);
+        AlcWindowMemory.putBoolean("main.maximized", max && !fs);
+        if (!fs && !max) {
+            Alchemy.preferences.canvasLocation = this.getLocation();
+            // the inside of the window (the canvas may not have caught up with a resize yet)
+            Insets in = getInsets();
+            int cw = getWidth() - in.left - in.right, ch = getHeight() - in.top - in.bottom;
+            if (getJMenuBar() != null) {
+                ch -= getJMenuBar().getHeight();
+            }
+            if (cw > 0 && ch > 0) {
+                Alchemy.preferences.canvasSize = new Dimension(cw, ch);
+            }
+            Alchemy.preferences.saveWindowPlace();
+        }
+        AlcWindowMemory.flushSoon();
+    }
+
+    /** Kinseam: put the window back as it was - maximised or full screen - after it first shows */
+    void restorePlace() {
+        if (Alchemy.preferences.simpleToolBar) {
+            return;
+        }
+        if (AlcWindowMemory.getBoolean("main.fullscreen", false)) {
+            setFullscreen(true);
+            Alchemy.menuBar.fullScreenItem.setSelected(true);
+        } else if (AlcWindowMemory.getBoolean("main.maximized", false)) {
+            setExtendedState(getExtendedState() | MAXIMIZED_BOTH);
+        }
+        addComponentListener(new java.awt.event.ComponentAdapter() {
+
+            @Override
+            public void componentMoved(java.awt.event.ComponentEvent e) {
+                rememberPlace();
+            }
+
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                rememberPlace();
+            }
+        });
+        addWindowStateListener(new java.awt.event.WindowStateListener() {
+
+            public void windowStateChanged(java.awt.event.WindowEvent e) {
+                rememberPlace();
+            }
+        });
     }
 
     /** Exit Alchemy, saving preferences and doing general clean up */

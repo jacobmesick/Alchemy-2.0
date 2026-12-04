@@ -256,6 +256,16 @@ class AlcPreferences implements AlcConstants {
         }
     }
 
+    /** Kinseam: save just the main window's place - called whenever it moves */
+    void saveWindowPlace() {
+        if (canvasLocation != null) {
+            prefs.put("Canvas Location", pointToString(canvasLocation));
+        }
+        if (canvasSize != null) {
+            prefs.put("Canvas Size", dimensionToString(canvasSize));
+        }
+    }
+
     /** Remove the preferences */
     private void removePreferences() {
         try {
