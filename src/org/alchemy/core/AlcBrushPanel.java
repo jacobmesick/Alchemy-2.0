@@ -29,10 +29,24 @@ import javax.swing.border.EmptyBorder;
 final class AlcBrushPanel extends JDialog implements AlcConstants {
 
     private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/brushpanel");
-    private static final int TILE = 54, THUMB = 46, ICON = 32, SNAP = 40, MIN_W = 120;
+    private static final int TILE = 60, THUMB = 51, ICON = 32, SNAP = 40, MIN_W = 120;
+    /** List view: a row is as tall as a tile's picture; its preview fills three quarters of it */
+    private static final int ROW_H = THUMB;
+    private static final float ROW_PREVIEW = 0.75f;
+    /** The frame of a brush's clip shown while its row is still */
+    private static final int STILL_FRAME = 30;
     /** Size of one frame of a brush's preview clip, and its frame rate */
     private static final int CLIP_W = 230, CLIP_H = 110, CLIP_FPS = 12;
     private final List<Tile> tiles = new ArrayList<Tile>();
+    private final List<Row> rows = new ArrayList<Row>();
+    /** "list" (rows with a preview and the name) or "grid" (square tiles) */
+    private boolean listView = !"grid".equals(PREFS.get("view", "list"));
+    private final JPanel list;
+    private JScrollPane gridScroll;
+    private final java.util.Map<AlcModule, java.awt.image.BufferedImage> stills =
+            java.util.Collections.synchronizedMap(new java.util.HashMap<AlcModule, java.awt.image.BufferedImage>());
+    private javax.swing.Timer rowTimer;
+    private JComponent viewSwitch;
     private final JPanel grid;
     private final JPanel body;
     private final JLabel title = new JLabel(" ");
@@ -65,7 +79,35 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             tiles.add(t);
             grid.add(t);
         }
-        JScrollPane gridScroll = scroller(grid, surface);
+        // ------------------------------------------------ brush list (same brushes, as rows)
+        list = new ListPanel();
+        list.setLayout(new BoxLayout(list, BoxLayout.PAGE_AXIS));
+        list.setBackground(surface);
+        list.setBorder(new EmptyBorder(4, 6, 4, 6));
+        ButtonGroup rowGroup = new ButtonGroup();
+        for (AlcModule m : brushes) {
+            Row r = new Row(m);
+            rowGroup.add(r);
+            rows.add(r);
+            list.add(r);
+            list.add(Box.createVerticalStrut(4));
+        }
+        gridScroll = scroller(listView ? list : grid, surface);
+        loadStills(brushes);
+        // the selected row and the one under the pen play their clip
+        rowTimer = new javax.swing.Timer(1000 / CLIP_FPS, new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (!listView || !isVisible()) {
+                    return;
+                }
+                for (Row r : rows) {
+                    if (r.isSelected() || r.hover) {
+                        r.tick();
+                    }
+                }
+            }
+        });
 
         // ------------------------------------------------ properties
         title.setFont(FONT_MEDIUM.deriveFont(Font.BOLD, 13f));
@@ -116,7 +158,19 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         top.add(titled("STROKE", strokeRow, bg));
         lower.add(top, BorderLayout.NORTH);
         lower.add(titled("PROPERTIES", propScroll, bg), BorderLayout.CENTER);
-        split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, titled("BRUSHES", gridScroll, surface), lower);
+        // BRUSHES, with the Tiles / List switch under the title
+        JPanel brushesTop = titled("BRUSHES", gridScroll, surface);
+        JPanel switchRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        switchRow.setOpaque(false);
+        switchRow.setBorder(new EmptyBorder(0, 0, 6, 0));
+        viewSwitch = new ViewSwitch();
+        switchRow.add(viewSwitch);
+        JPanel north = new JPanel(new BorderLayout());
+        north.setOpaque(false);
+        north.add(((BorderLayout) brushesTop.getLayout()).getLayoutComponent(BorderLayout.NORTH), BorderLayout.NORTH);
+        north.add(switchRow, BorderLayout.SOUTH);
+        brushesTop.add(north, BorderLayout.NORTH);
+        split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, brushesTop, lower);
         split.setBorder(null);
         split.setDividerSize(6);
         split.setResizeWeight(0.45);
@@ -232,6 +286,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         }
         setVisible(true);
         preview.start();
+        rowTimer.start();
         PREFS.putBoolean("open", true);
         Alchemy.toolBar.brushPanelChanged();
         getOwner().requestFocus();
@@ -242,6 +297,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         PREFS.putInt("y", getY());
         setVisible(false);
         preview.stop();
+        rowTimer.stop();
         PREFS.putBoolean("open", false);
         showSection(null);
         Alchemy.toolBar.brushPanelChanged();
@@ -312,6 +368,59 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
                 t.scrollRectToVisible(new Rectangle(0, 0, t.getWidth(), t.getHeight()));
             }
         }
+        for (Row r : rows) {
+            if (r.index == cur && !r.isSelected()) {
+                r.setSelected(true);
+                r.scrollRectToVisible(new Rectangle(0, 0, r.getWidth(), r.getHeight()));
+            }
+        }
+    }
+
+    /** Switch between the list and the tiles (remembered) */
+    private void setListView(boolean on) {
+        if (on == listView) {
+            return;
+        }
+        listView = on;
+        PREFS.put("view", on ? "list" : "grid");
+        gridScroll.setViewportView(on ? list : grid);
+        gridScroll.revalidate();
+        gridScroll.repaint();
+        if (viewSwitch != null) {
+            viewSwitch.repaint();
+        }
+        markSelected();
+    }
+
+    /** Still pictures for the rows: one frame of each brush's clip, read in the background */
+    private void loadStills(final List<AlcModule> brushes) {
+        Thread t = new Thread(new Runnable() {
+
+            public void run() {
+                for (AlcModule m : brushes) {
+                    java.awt.image.BufferedImage sheet = loadPreview(m, "anim", "jpg");
+                    if (sheet == null) {
+                        continue;
+                    }
+                    int frames = sheet.getHeight() / CLIP_H;
+                    int f = Math.min(STILL_FRAME, Math.max(0, frames - 1));
+                    java.awt.image.BufferedImage still = new java.awt.image.BufferedImage(CLIP_W, CLIP_H, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                    Graphics2D g = still.createGraphics();
+                    g.drawImage(sheet, 0, 0, CLIP_W, CLIP_H, 0, f * CLIP_H, CLIP_W, (f + 1) * CLIP_H, null);
+                    g.dispose();
+                    stills.put(m, still);
+                }
+                SwingUtilities.invokeLater(new Runnable() {
+
+                    public void run() {
+                        list.repaint();
+                    }
+                });
+            }
+        }, "Kinseam brush stills");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
     }
 
     /** Where the toolbar puts Style, Over and Line Weight while the panel is open */
@@ -520,18 +629,37 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         return null;
     }
 
+    /** Brush clips in memory: a few at a time (the preview, the selected and the hovered row) */
+    private static final java.util.LinkedHashMap<AlcModule, java.awt.image.BufferedImage> CLIPS =
+            new java.util.LinkedHashMap<AlcModule, java.awt.image.BufferedImage>(8, 0.75f, true) {
+
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<AlcModule, java.awt.image.BufferedImage> e) {
+                    return size() > 6;
+                }
+            };
+    private static final java.util.Set<AlcModule> NO_CLIP = new java.util.HashSet<AlcModule>();
+
+    /** A brush's clip (frames stacked top to bottom), or null if it has none */
+    static java.awt.image.BufferedImage clip(AlcModule m) {
+        if (m == null || NO_CLIP.contains(m)) {
+            return null;
+        }
+        java.awt.image.BufferedImage sheet = CLIPS.get(m);
+        if (sheet == null) {
+            sheet = loadPreview(m, "anim", "jpg");
+            if (sheet != null) {
+                CLIPS.put(m, sheet);
+            } else {
+                NO_CLIP.add(m);
+            }
+        }
+        return sheet;
+    }
+
     /** The current brush, moving: its clip plays on a loop while the panel is open */
     private static final class Preview extends JComponent {
 
-        private final java.util.LinkedHashMap<AlcModule, java.awt.image.BufferedImage> cache =
-                new java.util.LinkedHashMap<AlcModule, java.awt.image.BufferedImage>(8, 0.75f, true) {
-
-                    @Override
-                    protected boolean removeEldestEntry(java.util.Map.Entry<AlcModule, java.awt.image.BufferedImage> e) {
-                        return size() > 4;
-                    }
-                };
-        private final java.util.Set<AlcModule> missing = new java.util.HashSet<AlcModule>();
         private final javax.swing.Timer timer;
         private AlcModule module;
         private java.awt.image.BufferedImage sheet;
@@ -568,18 +696,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             }
             module = m;
             frame = 0;
-            sheet = null;
-            if (m != null && !missing.contains(m)) {
-                sheet = cache.get(m);
-                if (sheet == null) {
-                    sheet = loadPreview(m, "anim", "jpg");
-                    if (sheet != null) {
-                        cache.put(m, sheet);
-                    } else {
-                        missing.add(m);
-                    }
-                }
-            }
+            sheet = clip(m);
             repaint();
         }
 
@@ -628,6 +745,210 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             }
             g2.setColor(AlcTheme.line());
             g2.draw(box);
+            g2.dispose();
+        }
+    }
+
+    /** The list view's panel: rows stretch to the panel's width, the list scrolls up and down */
+    private static final class ListPanel extends JPanel implements Scrollable {
+
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        public int getScrollableUnitIncrement(Rectangle r, int o, int d) {
+            return 16;
+        }
+
+        public int getScrollableBlockIncrement(Rectangle r, int o, int d) {
+            return Math.max(16, r.height - ROW_H);
+        }
+
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
+    }
+
+    /**
+     * One brush in the list: its preview under the left three quarters of the row (fading out
+     * to the right), its name on top, right and bottom aligned. The selected row - and the one
+     * under the pen - play the clip; the rest show a still.
+     */
+    private final class Row extends JToggleButton {
+
+        final int index;
+        final AlcModule module;
+        boolean hover;
+        private int frame = STILL_FRAME;
+        private final Icon icon;
+
+        Row(final AlcModule m) {
+            this.module = m;
+            this.index = m.getIndex();
+            setToolTipText("<html><b>" + m.getName() + "</b>" + (m.getDescription() != null ? "<br>" + m.getDescription() : "") + "</html>");
+            icon = scaled(AlcUtil.getImageIcon(m.getIconUrl()));
+            setFocusable(false);
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setAlignmentX(LEFT_ALIGNMENT);
+            addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    Alchemy.toolBar.selectCreate(index);
+                    getOwner().requestFocus();
+                }
+            });
+            addMouseListener(new MouseAdapter() {
+
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    hover = true;
+                    repaint();
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    hover = false;
+                    frame = STILL_FRAME;
+                    repaint();
+                }
+            });
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(100, ROW_H);
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, ROW_H);
+        }
+
+        void tick() {
+            java.awt.image.BufferedImage sheet = clip(module);
+            if (sheet != null) {
+                frame = (frame + 1) % Math.max(1, sheet.getHeight() / CLIP_H);
+                repaint();
+            }
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            boolean sel = isSelected();
+            int w = getWidth(), h = getHeight();
+            int x = 3, y = 1, rw = w - 6, rh = h - 2;   // room for the selection glow
+            java.awt.geom.RoundRectangle2D box = new java.awt.geom.RoundRectangle2D.Float(x, y, rw, rh, 10, 10);
+            Color ground = new Color(0x0F1613);
+            if (sel) {
+                Color a = AlcTheme.accent();
+                for (int k = 3; k >= 1; k--) {
+                    g2.setColor(new Color(a.getRed(), a.getGreen(), a.getBlue(), 28 * (4 - k)));
+                    g2.setStroke(new BasicStroke(k * 2f));
+                    g2.draw(box);
+                }
+            }
+            g2.setColor(ground);
+            g2.fill(box);
+            Shape old = g2.getClip();
+            g2.clip(box);
+            // the preview: three quarters of the row wide, centred top to bottom, fading out to the right
+            int pw = Math.round(rw * ROW_PREVIEW);
+            java.awt.image.BufferedImage sheet = (sel || hover) ? clip(module) : null;
+            java.awt.image.BufferedImage still = stills.get(module);
+            if (sheet != null || still != null) {
+                float k = pw / (float) CLIP_W;
+                int dh = Math.round(CLIP_H * k);
+                int dy = y + (rh - dh) / 2;
+                if (sheet != null) {
+                    int sy = frame * CLIP_H;
+                    g2.drawImage(sheet, x, dy, x + pw, dy + dh, 0, sy, CLIP_W, sy + CLIP_H, null);
+                } else {
+                    g2.drawImage(still, x, dy, pw, dh, null);
+                }
+                int fade = Math.max(1, pw / 3);
+                g2.setPaint(new GradientPaint(x + pw - fade, 0, new Color(15, 22, 19, 0), x + pw, 0, ground));
+                g2.fillRect(x + pw - fade, y, fade, rh);
+                g2.setColor(ground);
+                g2.fillRect(x + pw, y, rw - pw, rh);
+            } else if (icon != null) {
+                icon.paintIcon(this, g2, x + 10, y + (rh - icon.getIconHeight()) / 2);
+            }
+            if (!sel && !hover) {
+                g2.setColor(new Color(0, 0, 0, 64));   // the others sit back a little
+                g2.fill(box);
+            }
+            // the name, right and bottom aligned, with a soft shadow so it reads over the preview
+            Font f = sel ? FONT_LARGE_BOLD : FONT_LARGE;
+            g2.setFont(f);
+            FontMetrics fm = g2.getFontMetrics();
+            String name = module.getName();
+            int tx = x + rw - 10 - fm.stringWidth(name), ty = y + rh - 7;
+            g2.setColor(new Color(0, 0, 0, 170));
+            g2.drawString(name, tx + 1, ty + 1);
+            g2.setColor(sel ? AlcTheme.accent() : AlcTheme.text());
+            g2.drawString(name, tx, ty);
+            g2.setClip(old);
+            g2.setStroke(new BasicStroke(sel ? 2f : 1f));
+            g2.setColor(sel ? AlcTheme.accent() : hover ? AlcTheme.textDim() : AlcTheme.line());
+            g2.draw(box);
+            g2.dispose();
+        }
+    }
+
+    /** Tiles | List - a small two-way switch under the BRUSHES title */
+    private final class ViewSwitch extends JComponent {
+
+        private static final int CELL = 24, H = 18;
+
+        ViewSwitch() {
+            setPreferredSize(new Dimension(CELL * 2 + 1, H));
+            setToolTipText("Show the brushes as tiles or as a list");
+            addMouseListener(new MouseAdapter() {
+
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    setListView(e.getX() >= CELL);
+                    repaint();
+                }
+            });
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            for (int i = 0; i < 2; i++) {
+                boolean on = (i == 1) == listView;
+                int cx = i * (CELL + 1);
+                g2.setColor(on ? AlcTheme.box() : new Color(0x0F1613));
+                g2.fillRoundRect(cx, 0, CELL, H - 1, 6, 6);
+                g2.setColor(on ? AlcTheme.accent() : AlcTheme.line());
+                g2.drawRoundRect(cx, 0, CELL - 1, H - 2, 6, 6);
+                g2.setColor(on ? AlcTheme.accent() : AlcTheme.textDim());
+                if (i == 0) {
+                    // four squares
+                    for (int a = 0; a < 2; a++) {
+                        for (int b = 0; b < 2; b++) {
+                            g2.fillRect(cx + 7 + a * 6, 4 + b * 5, 4, 4);
+                        }
+                    }
+                } else {
+                    // three lines
+                    for (int a = 0; a < 3; a++) {
+                        g2.fillRect(cx + 6, 4 + a * 4, 12, 2);
+                    }
+                }
+            }
             g2.dispose();
         }
     }
