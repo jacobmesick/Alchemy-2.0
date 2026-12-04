@@ -301,7 +301,8 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
 
             public void actionPerformed(ActionEvent e) {
 
-                File file = AlcUtil.showFileChooser(new File(DIR_DESKTOP), false);
+                File file = AlcUtil.showFileChooser(AlcFolders.startDir("background", new File(DIR_DESKTOP)), false);
+                AlcFolders.remember("background", file);
                 if (file != null && file.exists()) {
                     Image image = null;
                     try {
@@ -469,7 +470,8 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         AbstractAction loadSessionAction = new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
-                File file = AlcUtil.showFileChooser(new File(DIR_DESKTOP), false);
+                File file = AlcUtil.showFileChooser(AlcFolders.startDir("session", new File(DIR_DESKTOP)), false);
+                AlcFolders.remember("session", file);
                 if (file != null && file.exists()) {
                     boolean loaded = Alchemy.session.loadSessionFile(file);
                     nextPageItem.setEnabled(loaded);

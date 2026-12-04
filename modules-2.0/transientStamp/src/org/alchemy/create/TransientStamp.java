@@ -187,6 +187,7 @@ public class TransientStamp extends AlcModule implements AlcConstants {
 
     private void createSubToolBarSection() {
         subToolBarSection = new AlcToolBarSubSection(this);
+        subToolBarSection.add(org.alchemy.core.AlcFolders.addShapesButton());
         subToolBarSection.add(toggle("Kick", "Stamp on kick drums", onKick, new IntSetter() {
 
             public void set(int v) {

@@ -42,6 +42,7 @@ class AlcAudioPanel extends JDialog {
     private final Meter meter = new Meter();
     private final JLabel status = new JLabel(" ");
     private final JComboBox inputBox = new JComboBox();
+    private boolean filling;
     private final Timer refresh;
     private final int[] lastHits = new int[3];
     private final long[] flashUntil = new long[3];
@@ -72,7 +73,7 @@ class AlcAudioPanel extends JDialog {
 
             public void actionPerformed(ActionEvent e) {
                 Object sel = inputBox.getSelectedItem();
-                if (sel != null && !sel.equals(audio.getInputName())) {
+                if (!filling && sel != null && !sel.equals(audio.getInputName())) {
                     audio.setInputName(sel.toString());
                 }
             }
@@ -167,13 +168,26 @@ class AlcAudioPanel extends JDialog {
     /** Show the panel, starting the engine if needed */
     void open() {
         audio.use();
-        inputBox.removeAllItems();
-        List<String> names = audio.getInputNames();
-        for (String n : names) {
-            inputBox.addItem(n);
-        }
-        if (audio.getInputName() != null) {
-            inputBox.setSelectedItem(audio.getInputName());
+        // Kinseam: filling the list must not count as picking an input (it used to
+        // select the first device and overwrite the saved choice)
+        filling = true;
+        try {
+            inputBox.removeAllItems();
+            List<String> names = audio.getInputNames();
+            for (String n : names) {
+                inputBox.addItem(n);
+            }
+            String saved = audio.getSavedInputName();
+            if (saved != null && !names.contains(saved)) {
+                inputBox.addItem(saved);   // keep showing it even while it is unplugged
+            }
+            if (saved != null) {
+                inputBox.setSelectedItem(saved);
+            } else if (audio.getInputName() != null) {
+                inputBox.setSelectedItem(audio.getInputName());
+            }
+        } finally {
+            filling = false;
         }
         AlcWindowMemory.place(this, "audio", false);   // Kinseam: where it was last time
         setVisible(true);

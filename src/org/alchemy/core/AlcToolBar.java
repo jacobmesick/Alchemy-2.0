@@ -1462,29 +1462,9 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         });
         toolBar.add(motionButton);
 
-        //////////////////////////////////////////////////////////////
-        // FOLDER BUTTONS (Kinseam): shape files and textures
-        //////////////////////////////////////////////////////////////
-        AlcButton shapesFolderButton = new AlcButton(new AbstractAction() {
-
-            public void actionPerformed(ActionEvent e) {
-                AlcTextures.openFolder(AlcTextures.shapesFolder());
-            }
-        });
-        shapesFolderButton.setup("Shape Files", "Open the shapes folder - SVG and PDF files used as stamps",
-                AlcUtil.getUrlPath("folder-shapes.png"));
-        toolBar.add(shapesFolderButton);
-
-        AlcButton texturesFolderButton = new AlcButton(new AbstractAction() {
-
-            public void actionPerformed(ActionEvent e) {
-                AlcTextures.openFolder(AlcTextures.folder());
-            }
-        });
-        texturesFolderButton.setup("Textures", "Open the textures folder - background images (pick one in View > Textures)",
-                AlcUtil.getUrlPath("folder-textures.png"));
-        toolBar.add(texturesFolderButton);
-        // Kinseam: Clear sits at the end of the tools, next to Textures
+        // Kinseam: the Shape Files and Textures folder buttons are gone - shapes are added from
+        // the stamp brush (Add Shapes...) and textures from View > Textures > Add Textures...
+        // Kinseam: Clear sits at the end of the tools
         toolBar.add(new AlcSeparator());
         toolBar.add(clearButton);
 

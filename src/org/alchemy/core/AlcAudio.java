@@ -267,6 +267,11 @@ public final class AlcAudio {
         return names;
     }
 
+    /** The input the user last chose (kept even while that device is unplugged) */
+    public String getSavedInputName() {
+        return prefs.get("input", null);
+    }
+
     public String getInputName() {
         return inputName;
     }
@@ -361,7 +366,10 @@ public final class AlcAudio {
         }
         List<String> names = getInputNames();
         String pick = null;
-        if (inputName != null && names.contains(inputName)) {
+        String want = prefs.get("input", inputName);   // Kinseam: the saved choice comes first
+        if (want != null && names.contains(want)) {
+            pick = want;
+        } else if (inputName != null && names.contains(inputName)) {
             pick = inputName;
         }
         if (pick == null) {

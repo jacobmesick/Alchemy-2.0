@@ -147,6 +147,14 @@ final class AlcTextures {
                     menu.add(none);
                 }
                 menu.addSeparator();
+                JMenuItem add = new JMenuItem(new AbstractAction("Add Textures...") {
+
+                    public void actionPerformed(ActionEvent ev) {
+                        AlcFolders.addTextures(null);
+                    }
+                });
+                add.setFont(AlcConstants.FONT_MEDIUM);
+                menu.add(add);
                 JMenuItem open = new JMenuItem(new AbstractAction("Open Textures Folder...") {
 
                     public void actionPerformed(ActionEvent ev) {

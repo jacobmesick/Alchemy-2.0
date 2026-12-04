@@ -35,6 +35,12 @@ public final class AlcStamps {
     private AlcStamps() {
     }
 
+    /** Kinseam: read the folder again on the next stamp (after shapes were added) */
+    public static synchronized void reload() {
+        lastCheck = 0;
+        cache = null;
+    }
+
     /** All stamps (cached; re-read when the folder changes). */
     public static synchronized List<GeneralPath> get() {
         File dir = new File("shapes");
