@@ -351,16 +351,26 @@ class AlcPlugins implements AlcConstants {
     /** Set the current create function */
     void setCurrentCreate(int i) {
         // Deselect the old create module
-        creates[currentCreate].deselect();
+        // Kinseam: a brush that fails (no microphone, a missing folder...) must not
+        // stop the others from being chosen afterwards
+        try {
+            creates[currentCreate].deselect();
+        } catch (Throwable t) {
+            System.err.println("Kinseam: " + creates[currentCreate].getName() + " could not be deselected - " + t);
+        }
         currentCreate = i;
 
         // Call that module
         // Check to see if it has been loaded, if not load it and run setup()
-        if (creates[i].getLoaded()) {
-            creates[i].reselect();
-        } else {
-            creates[i].setLoaded(true);
-            creates[i].setup();
+        try {
+            if (creates[i].getLoaded()) {
+                creates[i].reselect();
+            } else {
+                creates[i].setLoaded(true);
+                creates[i].setup();
+            }
+        } catch (Throwable t) {
+            System.err.println("Kinseam: " + creates[i].getName() + " could not start - " + t);
         }
     }
 

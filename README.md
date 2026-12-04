@@ -48,7 +48,10 @@ crackle-glazed celadon tile ([logo files](docs/logo)). (Earlier builds of this f
   switched on). Settings > Theme switches back to Alchemy's classic grey (applies on restart).
 - **Brushes panel** (*Create* button or **K**): every brush as an icon tile in a side window that snaps to the
   right of the main window (250 px to start, resizable - the tiles keep their size and wrap). The *Properties* box
-  under it shows the selected brush's settings. Right-click *Create* for the old brush list.
+  under it shows the selected brush's settings. Right-click *Create* for the old brush list. Each tile is a
+  little picture of what the brush draws, and *Preview* above the settings plays the chosen brush on a loop
+  (recorded with [`tools/PreviewGen.java`](tools/PreviewGen.java); a brush can ship its own `data/preview-thumb.png`
+  and `data/preview-anim.jpg`).
 - Toolbar rework: *Clear* moved to the right edge, away from the other tools.
 - Fix: startup no longer fails when no Affect modules are installed.
 

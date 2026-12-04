@@ -29,13 +29,16 @@ import javax.swing.border.EmptyBorder;
 final class AlcBrushPanel extends JDialog implements AlcConstants {
 
     private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/brushpanel");
-    private static final int TILE = 48, ICON = 32, SNAP = 40, MIN_W = 120;
+    private static final int TILE = 54, THUMB = 46, ICON = 32, SNAP = 40, MIN_W = 120;
+    /** Size of one frame of a brush's preview clip, and its frame rate */
+    private static final int CLIP_W = 230, CLIP_H = 110, CLIP_FPS = 12;
     private final List<Tile> tiles = new ArrayList<Tile>();
     private final JPanel grid;
     private final JPanel body;
     private final JLabel title = new JLabel(" ");
     private final JTextArea about = new JTextArea();
     private final JSplitPane split;
+    private final Preview preview = new Preview();
     private AlcToolBarSubSection section;
     /** Stuck to the main window: follows it when it moves or changes size */
     private boolean docked = PREFS.getBoolean("docked", true);
@@ -96,7 +99,11 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         props.add(body, BorderLayout.CENTER);
         JScrollPane propScroll = scroller(props, bg);
 
-        split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, titled("BRUSHES", gridScroll, surface), titled("PROPERTIES", propScroll, bg));
+        JPanel lower = new JPanel(new BorderLayout());
+        lower.setBackground(bg);
+        lower.add(titled("PREVIEW", preview, bg), BorderLayout.NORTH);
+        lower.add(titled("PROPERTIES", propScroll, bg), BorderLayout.CENTER);
+        split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, titled("BRUSHES", gridScroll, surface), lower);
         split.setBorder(null);
         split.setDividerSize(6);
         split.setResizeWeight(0.45);
@@ -194,6 +201,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             }
         }
         setVisible(true);
+        preview.start();
         PREFS.putBoolean("open", true);
         Alchemy.toolBar.brushPanelChanged();
         getOwner().requestFocus();
@@ -203,6 +211,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         PREFS.putInt("x", getX());
         PREFS.putInt("y", getY());
         setVisible(false);
+        preview.stop();
         PREFS.putBoolean("open", false);
         showSection(null);
         Alchemy.toolBar.brushPanelChanged();
@@ -255,6 +264,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             about.setText(m != null && m.getDescription() != null ? m.getDescription() : "");
         }
         markSelected();
+        preview.show(current());
         body.revalidate();
         body.repaint();
     }
@@ -353,11 +363,16 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
 
         final int index;
         private boolean hover;
+        /** The brush's thumbnail, or null to show its icon */
+        private final Image thumb;
 
         Tile(final AlcModule m) {
             this.index = m.getIndex();
             setToolTipText("<html><b>" + m.getName() + "</b>" + (m.getDescription() != null ? "<br>" + m.getDescription() : "") + "</html>");
-            setIcon(scaled(AlcUtil.getImageIcon(m.getIconUrl())));
+            thumb = loadPreview(m, "thumb", "png");
+            if (thumb == null) {
+                setIcon(scaled(AlcUtil.getImageIcon(m.getIconUrl())));
+            }
             setPreferredSize(new Dimension(TILE, TILE));
             setFocusable(false);
             setContentAreaFilled(false);
@@ -391,18 +406,190 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
             int w = getWidth(), h = getHeight();
-            if (isSelected() || hover) {
-                g2.setColor(AlcTheme.box());
-                g2.fillRoundRect(1, 1, w - 2, h - 2, 8, 8);
+            int ix = (w - THUMB) / 2, iy = (h - THUMB) / 2;
+            boolean sel = isSelected();
+            if (sel) {
+                // the brush in use: a soft gold glow round a gold frame
+                Color a = AlcTheme.accent();
+                for (int k = 3; k >= 1; k--) {
+                    g2.setColor(new Color(a.getRed(), a.getGreen(), a.getBlue(), 28 * (4 - k)));
+                    g2.setStroke(new BasicStroke(k * 2f));
+                    g2.drawRoundRect(ix - 2, iy - 2, THUMB + 3, THUMB + 3, 10, 10);
+                }
             }
-            if (isSelected()) {
+            java.awt.geom.RoundRectangle2D clip = new java.awt.geom.RoundRectangle2D.Float(ix, iy, THUMB, THUMB, 8, 8);
+            g2.setColor(AlcTheme.CELADON ? AlcTheme.LACQUER : new Color(0x0F1613));
+            g2.fill(clip);
+            Shape old = g2.getClip();
+            g2.clip(clip);
+            if (thumb != null) {
+                g2.drawImage(thumb, ix, iy, THUMB, THUMB, null);
+            } else {
+                Icon ic = getIcon();
+                if (ic != null) {
+                    ic.paintIcon(this, g2, (w - ic.getIconWidth()) / 2, (h - ic.getIconHeight()) / 2);
+                }
+            }
+            if (!sel && !hover) {
+                // the others sit back a little so the chosen one stands out
+                g2.setColor(new Color(0, 0, 0, 80));
+                g2.fill(clip);
+            }
+            g2.setClip(old);
+            if (sel) {
                 g2.setColor(AlcTheme.accent());
-                g2.setStroke(new BasicStroke(1.6f));
-                g2.drawRoundRect(1, 1, w - 3, h - 3, 8, 8);
+                g2.setStroke(new BasicStroke(2f));
+                g2.drawRoundRect(ix - 1, iy - 1, THUMB + 1, THUMB + 1, 9, 9);
+            } else {
+                g2.setColor(hover ? AlcTheme.textDim() : AlcTheme.line());
+                g2.setStroke(new BasicStroke(1f));
+                g2.drawRoundRect(ix, iy, THUMB - 1, THUMB - 1, 8, 8);
             }
             g2.dispose();
-            super.paintComponent(g);
+        }
+    }
+
+    /**
+     * A brush's preview picture: "thumb" (a square, png) or "anim" (the clip's frames
+     * stacked top to bottom, jpg). A brush can carry its own next to its icon
+     * (data/preview-thumb.png, data/preview-anim.jpg); otherwise Kinseam's own are used.
+     */
+    private static java.awt.image.BufferedImage loadPreview(AlcModule m, String kind, String ext) {
+        java.util.List<java.net.URL> where = new ArrayList<java.net.URL>();
+        try {
+            java.net.URL icon = m.getIconUrl();
+            if (icon != null) {
+                where.add(new java.net.URL(icon, "preview-" + kind + "." + ext));
+            }
+        } catch (Exception e) {
+        }
+        java.net.URL own = AlcBrushPanel.class.getResource("/org/alchemy/data/previews/" + kind + "/" + m.getClass().getSimpleName() + "." + ext);
+        if (own != null) {
+            where.add(own);
+        }
+        for (java.net.URL u : where) {
+            try {
+                java.awt.image.BufferedImage im = javax.imageio.ImageIO.read(u);
+                if (im != null) {
+                    return im;
+                }
+            } catch (Exception e) {
+            }
+        }
+        return null;
+    }
+
+    /** The current brush, moving: its clip plays on a loop while the panel is open */
+    private static final class Preview extends JComponent {
+
+        private final java.util.LinkedHashMap<AlcModule, java.awt.image.BufferedImage> cache =
+                new java.util.LinkedHashMap<AlcModule, java.awt.image.BufferedImage>(8, 0.75f, true) {
+
+                    @Override
+                    protected boolean removeEldestEntry(java.util.Map.Entry<AlcModule, java.awt.image.BufferedImage> e) {
+                        return size() > 4;
+                    }
+                };
+        private final java.util.Set<AlcModule> missing = new java.util.HashSet<AlcModule>();
+        private final javax.swing.Timer timer;
+        private AlcModule module;
+        private java.awt.image.BufferedImage sheet;
+        private int frame;
+
+        Preview() {
+            setBorder(new EmptyBorder(0, 10, 8, 10));
+            addComponentListener(new ComponentAdapter() {
+
+                private int lastW = -1;
+
+                @Override
+                public void componentResized(ComponentEvent e) {
+                    if (getWidth() != lastW) {
+                        lastW = getWidth();
+                        revalidate();   // keep the box's shape as the panel gets wider or narrower
+                    }
+                }
+            });
+            timer = new javax.swing.Timer(1000 / CLIP_FPS, new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    if (sheet != null) {
+                        frame = (frame + 1) % Math.max(1, sheet.getHeight() / CLIP_H);
+                        repaint();
+                    }
+                }
+            });
+        }
+
+        void show(AlcModule m) {
+            if (m == module) {
+                return;
+            }
+            module = m;
+            frame = 0;
+            sheet = null;
+            if (m != null && !missing.contains(m)) {
+                sheet = cache.get(m);
+                if (sheet == null) {
+                    sheet = loadPreview(m, "anim", "jpg");
+                    if (sheet != null) {
+                        cache.put(m, sheet);
+                    } else {
+                        missing.add(m);
+                    }
+                }
+            }
+            repaint();
+        }
+
+        void start() {
+            timer.start();
+        }
+
+        void stop() {
+            timer.stop();
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            Insets in = getInsets();
+            int w = Math.max(MIN_W, getWidth() > 0 ? getWidth() : 250) - in.left - in.right;
+            int h = Math.min(170, Math.round(w * CLIP_H / (float) CLIP_W));
+            return new Dimension(w + in.left + in.right, h + in.top + in.bottom);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            Insets in = getInsets();
+            int x = in.left, y = in.top, w = getWidth() - in.left - in.right, h = getHeight() - in.top - in.bottom;
+            java.awt.geom.RoundRectangle2D box = new java.awt.geom.RoundRectangle2D.Float(x, y, w, h, 10, 10);
+            g2.setColor(new Color(0x0F1613));
+            g2.fill(box);
+            if (sheet != null) {
+                Shape old = g2.getClip();
+                g2.clip(box);
+                // fit the clip's frame into the box, cropping the sides if the panel is wide
+                float k = Math.max(w / (float) CLIP_W, h / (float) CLIP_H);
+                int dw = Math.round(CLIP_W * k), dh = Math.round(CLIP_H * k);
+                int sy = frame * CLIP_H;
+                g2.drawImage(sheet, x + (w - dw) / 2, y + (h - dh) / 2, x + (w - dw) / 2 + dw, y + (h - dh) / 2 + dh,
+                        0, sy, CLIP_W, sy + CLIP_H, null);
+                g2.setClip(old);
+            } else if (module != null) {
+                g2.setColor(AlcTheme.textDim());
+                g2.setFont(FONT_SMALL);
+                String t = "No preview for this brush";
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(t, x + (w - fm.stringWidth(t)) / 2, y + h / 2 + fm.getAscent() / 2);
+            }
+            g2.setColor(AlcTheme.line());
+            g2.draw(box);
+            g2.dispose();
         }
     }
 
