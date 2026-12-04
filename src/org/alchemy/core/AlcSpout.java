@@ -313,13 +313,8 @@ public final class AlcSpout {
     }
 
     private static void drawShape(Graphics2D g, AlcShape shape) {
-        g.setPaint(shape.getPaint());
-        if (shape.getStyle() == AlcConstants.STYLE_STROKE) {
-            g.setStroke(new BasicStroke(shape.getLineWidth(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_BEVEL));
-            g.draw(shape.getPath());
-        } else {
-            g.fill(shape.getPath());
-        }
+        // AlcParallel draws a stroke and its Live Mirror copies exactly as the screen does
+        AlcParallel.drawShape(g, shape);
     }
 
     private static void quality(Graphics2D g, AlcCanvas canvas) {

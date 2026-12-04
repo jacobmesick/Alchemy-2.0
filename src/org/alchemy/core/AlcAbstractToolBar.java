@@ -89,6 +89,10 @@ public abstract class AlcAbstractToolBar extends JPanel implements AlcConstants 
     void setPinned(boolean pinned) {
     }
 
+    /** Kinseam: the brush changed - the Create button shows its icon */
+    void createChanged() {
+    }
+
     /** Kinseam: is the colour bar showing? */
     boolean isColorBarVisible() {
         return false;

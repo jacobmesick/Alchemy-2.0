@@ -43,6 +43,28 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     public void touch() {
         changes++;
     }
+
+    /** Kinseam Live Mirror: extra copies drawn through these transforms (set once, when the
+     *  stroke first reaches the canvas while Mirror is on) */
+    transient AffineTransform[] mirror;
+    /** Kinseam Live Mirror: the stroke has been looked at (strokes Mirror copied itself are marked too) */
+    transient boolean mirrorChecked;
+
+    /** Kinseam: the area this stroke paints, line width and any mirrored copies included */
+    Rectangle2D drawBounds() {
+        Rectangle2D b = path.getBounds2D();
+        double pad = (style == STYLE_STROKE ? lineWidth : 0) + 2;
+        b = new Rectangle2D.Double(b.getX() - pad, b.getY() - pad, b.getWidth() + 2 * pad, b.getHeight() + 2 * pad);
+        AffineTransform[] m = mirror;
+        if (m != null) {
+            Rectangle2D u = b;
+            for (AffineTransform t : m) {
+                u = u.createUnion(t.createTransformedShape(b).getBounds2D());
+            }
+            b = u;
+        }
+        return b;
+    }
     /** Color of this shape */
     Color color;
     /** Alpha of this shape */

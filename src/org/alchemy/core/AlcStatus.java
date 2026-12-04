@@ -1,0 +1,94 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import javax.swing.*;
+
+/**
+ * Kinseam: the status readout at the right of the menu bar (recovered from the Dec 2 build).
+ * Tempo, frame rate, time per frame, strokes and memory - amber when getting close to a
+ * limit, red at it, so trouble shows during a show before it is visible on the projection.
+ */
+final class AlcStatus extends JPanel {
+
+    private static final Color WARN = new Color(255, 176, 32);
+    private static final Color BAD = new Color(255, 72, 64);
+    private final JLabel bpm = item("BPM --", "Tempo heard by Audio (turn Audio on to follow the music)");
+    private final JLabel fps = item("FPS --", "Frames drawn per second on screen");
+    private final JLabel ms = item("-- ms", "Time to draw one frame. 16.7 ms is the budget for 60 frames/s");
+    private final JLabel strokes = item("Strokes --", "Strokes on the canvas, and the Layers limit when it is on");
+    private final JLabel mem = item("Mem --", "Memory Kinseam is using, out of what Java allows it");
+
+    AlcStatus() {
+        super(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        setOpaque(false);
+        setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 10));
+        add(bpm);
+        add(fps);
+        add(ms);
+        add(strokes);
+        add(mem);
+        new Timer(500, new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                refresh();
+            }
+        }).start();
+        refresh();
+    }
+
+    private static Color ok() {
+        return AlcTheme.textDim();
+    }
+
+    private JLabel item(String text, String tip) {
+        JLabel l = new JLabel(text);
+        l.setFont(AlcConstants.FONT_MEDIUM);
+        l.setForeground(ok());
+        l.setToolTipText(tip);
+        return l;
+    }
+
+    /** amber from 80 % of a limit, red from 95 % */
+    private static void level(JLabel l, float share) {
+        l.setForeground(share >= 0.95f ? BAD : share >= 0.8f ? WARN : ok());
+    }
+
+    private void refresh() {
+        AlcAudio a = AlcAudio.get();
+        float tempo = a.isRunning() ? a.getBpm() : 0;
+        bpm.setText(tempo > 0 ? String.format("BPM %.0f", tempo) : "BPM --");
+        float repaints = AlcPerf.getRepaintsPerSecond();
+        float renders = AlcPerf.getRendersPerSecond(), msEach = AlcPerf.getMsPerRender();
+        fps.setText(String.format("FPS %.0f", repaints));
+        ms.setText(renders > 0.5f ? String.format("%.1f ms", msEach) : "-- ms");
+        level(ms, renders > 0.5f ? msEach / 16.7f : 0);
+        AlcLayerLimit lim = AlcLayerLimit.get();
+        int n = lim.getStrokeCount();
+        if (lim.isEnabled()) {
+            strokes.setText("Strokes " + n + "/" + lim.getLimit());
+            level(strokes, Math.min(0.9f, n / (float) lim.getLimit()));
+        } else {
+            strokes.setText("Strokes " + n);
+            strokes.setForeground(ok());
+        }
+        Runtime rt = Runtime.getRuntime();
+        long used = rt.totalMemory() - rt.freeMemory(), max = rt.maxMemory();
+        mem.setText(String.format("Mem %d%%", Math.round(100.0 * used / max)));
+        level(mem, used / (float) max);
+    }
+
+    @Override
+    public Dimension getMaximumSize() {
+        return getPreferredSize();
+    }
+}

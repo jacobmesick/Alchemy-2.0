@@ -146,6 +146,21 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     public ArrayList<Integer> shapeGroupsSize;
     /** Full shape array of each array list */
     ArrayList[] fullShapeList = new ArrayList[3];
+    /** Kinseam Live Mirror: Mirror's transforms while it is on - strokes that reach the canvas
+     *  without passing through Mirror (brushes that add their own) are drawn mirrored too */
+    public static volatile java.awt.geom.AffineTransform[] liveMirror;
+
+    /** Kinseam Live Mirror: give strokes new on the canvas the mirror that is on now */
+    void stampLiveMirror() {
+        java.awt.geom.AffineTransform[] m = liveMirror;
+        for (int i = shapes.size() - 1; i >= 0; i--) {
+            AlcShape s = shapes.get(i);
+            if (!s.mirrorChecked) {
+                s.mirrorChecked = true;
+                s.mirror = m;
+            }
+        }
+    }
     /** Active shape list plus guides */
     ArrayList[] activeShapeList = new ArrayList[2];
     //////////////////////////////////////////////////////////////
@@ -692,6 +707,13 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** Commit all shapes to the main {@link #shapes} array and render the image buffer */
     public void commitShapes() {
+        // Kinseam Live Mirror: these strokes went through Mirror already (or it was off)
+        for (AlcShape s : createShapes) {
+            s.mirrorChecked = true;
+        }
+        for (AlcShape s : affectShapes) {
+            s.mirrorChecked = true;
+        }
         // Add the createShapes and affectShapes to the main array
         // Add to the bottom if drawUnder is on
         if (drawUnder) {
@@ -1627,9 +1649,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         java.awt.geom.Rectangle2D u = null;
         for (int k = i; k < j; k++) {
             AlcShape sh = shapes.get(k);
-            java.awt.geom.Rectangle2D b = sh.path.getBounds2D();
-            double pad = (sh.style == STYLE_STROKE ? sh.lineWidth : 0) + 2;
-            b = new java.awt.geom.Rectangle2D.Double(b.getX() - pad, b.getY() - pad, b.getWidth() + 2 * pad, b.getHeight() + 2 * pad);
+            java.awt.geom.Rectangle2D b = sh.drawBounds();   // mirrored copies included
             u = u == null ? b : u.createUnion(b);
         }
         java.awt.Rectangle r = u.getBounds().intersection(new java.awt.Rectangle(0, 0, w, h));
@@ -1672,6 +1692,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      */
     private void renderWithBase(Graphics2D g2, java.awt.image.BufferedImage buff, boolean transparent) {
         frameNo++;
+        stampLiveMirror();
         int w = buff.getWidth(), h = buff.getHeight();
         int n = shapes.size();
         if (baseImage == null || baseImage.getWidth() != w || baseImage.getHeight() != h || baseImageTransparent != transparent) {
@@ -1772,6 +1793,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** A full render outside the frame clock, on several cores (no caches involved) */
     private void renderFullParallel(Graphics2D g2, BufferedImage buff, boolean transparent) {
+        stampLiveMirror();
         vectorCanvas.transparent = transparent;
         try {
             vectorCanvas.paintBackground(g2);
@@ -2328,6 +2350,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
 
             // Draw the shapes, create, and affect lists
+            Alchemy.canvas.stampLiveMirror();
             for (int j = 0; j < Alchemy.canvas.fullShapeList.length; j++) {
                 paintShapes(g2, Alchemy.canvas.fullShapeList[j], 0, Alchemy.canvas.fullShapeList[j].size(), cb);
             }
@@ -2367,6 +2390,20 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                         }
 
 
+                    }
+                    // Kinseam Live Mirror
+                    if (currentShape.mirror != null) {
+                        java.awt.geom.AffineTransform saved = g2.getTransform();
+                        for (java.awt.geom.AffineTransform t : currentShape.mirror) {
+                            g2.transform(t);
+                            g2.setPaint(paint);
+                            if (currentShape.style == STYLE_STROKE) {
+                                g2.draw(currentShape.path);
+                            } else {
+                                g2.fill(currentShape.path);
+                            }
+                            g2.setTransform(saved);
+                        }
                     }
                 }
         }

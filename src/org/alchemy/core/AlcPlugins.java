@@ -372,6 +372,9 @@ class AlcPlugins implements AlcConstants {
         } catch (Throwable t) {
             System.err.println("Kinseam: " + creates[i].getName() + " could not start - " + t);
         }
+        if (Alchemy.toolBar != null) {
+            Alchemy.toolBar.createChanged();
+        }
     }
 
     /** Add an affect to the current affect array to be processed

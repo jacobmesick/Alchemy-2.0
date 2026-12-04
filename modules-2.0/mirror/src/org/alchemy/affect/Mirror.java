@@ -71,6 +71,7 @@ public class Mirror extends AlcModule implements AlcConstants {
     protected void reselect() {
         toolBar.addSubToolBarSection(subToolBarSection);
         resetAxis();
+        publishLive();
     }
 
     @Override
@@ -165,6 +166,23 @@ public class Mirror extends AlcModule implements AlcConstants {
 
     private void invalidate() {
         builtFor = Integer.MIN_VALUE;
+        publishLive();
+    }
+
+    /**
+     * Live Mirror: hand the canvas the current reflections, so strokes that brushes add
+     * to the canvas themselves (and keep animating) are drawn mirrored as well.
+     */
+    private void publishLive() {
+        horizontalAxis = baseHorizontalAxis;
+        verticalAxis = baseVerticalAxis;
+        buildTransforms();
+        AlcCanvas.liveMirror = transforms.isEmpty() ? null : transforms.toArray(new AffineTransform[transforms.size()]);
+    }
+
+    @Override
+    protected void deselect() {
+        AlcCanvas.liveMirror = null;
     }
 
     /** Rebuild the list of copies if anything changed. */
@@ -260,6 +278,16 @@ public class Mirror extends AlcModule implements AlcConstants {
                     AlcShape thisShape = canvas.affectShapes.get(index);
                     thisShape.setPath(path);
                     thisShape.setStyle(shape.getStyle());
+                    // keep the copies in step with brushes that change colour, fade or swell
+                    if (thisShape.getAlpha() != shape.getAlpha()) {
+                        thisShape.setAlpha(shape.getAlpha());
+                    }
+                    if (thisShape.getColor().getRGB() != shape.getColor().getRGB()) {
+                        thisShape.setColor(shape.getColor());
+                    }
+                    if (thisShape.getLineWidth() != shape.getLineWidth()) {
+                        thisShape.setLineWidth(shape.getLineWidth());
+                    }
                     if (thisShape.hasSpine()) {
                         thisShape.setSpine(transformSpine(spine, t));
                     }

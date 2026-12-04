@@ -63,6 +63,14 @@ public class GradientTrail extends AlcModule implements AlcConstants {
     private final List<Stroke> trail = new ArrayList<Stroke>();   // newest first
     private Point oldP;
     private Timer liveTimer;
+    // Music (recovered from the Dec 2 build)
+    private boolean beatStep = false;   // age one step per beat
+    private int pulse = 0;              // kicks flash the newest strokes
+    private int shift = 0;              // the gradient drifts round the colour wheel
+    private int swell = 0;              // the bass stretches the stroke being drawn
+    private Timer audioTimer;
+    private int lastBeat, lastKick;
+    private float flash = 0, hueDrift = 0;
     private long lastTick;
     private AlcToolBarSubSection subToolBarSection;
     private AlcSubButton startButton, endButton;
@@ -90,6 +98,13 @@ public class GradientTrail extends AlcModule implements AlcConstants {
         if (live) {
             startLive();
         }
+        audioTimer = new Timer(33, new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                audioTick();
+            }
+        });
+        updateAudio();
     }
 
     @Override
@@ -98,6 +113,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
         if (live) {
             startLive();
         }
+        updateAudio();
     }
 
     @Override
@@ -105,6 +121,9 @@ public class GradientTrail extends AlcModule implements AlcConstants {
         // The trail freezes where it is while another brush is in use
         if (liveTimer != null) {
             liveTimer.stop();
+        }
+        if (audioTimer != null) {
+            audioTimer.stop();
         }
     }
 
@@ -232,6 +251,101 @@ public class GradientTrail extends AlcModule implements AlcConstants {
             }
         });
         subToolBarSection.add(lineStyleButton);
+
+        // ---- music
+        final AlcSubToggleButton beatButton = new AlcSubToggleButton("Beat", null);
+        beatButton.setToolTipText("Age the trail one step on every beat the Audio input hears");
+        beatButton.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                beatStep = beatButton.isSelected();
+                updateAudio();
+            }
+        });
+        subToolBarSection.add(beatButton);
+        subToolBarSection.add(AlcSubControls.slider("Pulse", "Kick drums flash the newest strokes bright and solid", 0, 100, pulse, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                pulse = v;
+                updateAudio();
+            }
+        }));
+        subToolBarSection.add(AlcSubControls.slider("Shift", "The gradient drifts round the colour wheel, faster when the music is loud", 0, 100, shift, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                shift = v;
+                updateAudio();
+            }
+        }));
+        subToolBarSection.add(AlcSubControls.slider("Swell", "The bass stretches the stroke you are drawing", 0, 100, swell, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                swell = v;
+                updateAudio();
+            }
+        }));
+    }
+
+    /** Listen to the music only while one of the music options is on */
+    private void updateAudio() {
+        if (audioTimer == null) {
+            return;
+        }
+        if (beatStep || pulse > 0 || shift > 0 || swell > 0) {
+            audio.use();
+            if (!audioTimer.isRunning()) {
+                lastBeat = audio.getBeatCount();
+                lastKick = audio.getKickCount();
+                audioTimer.start();
+            }
+        } else {
+            audioTimer.stop();
+            if (flash != 0 || hueDrift != 0) {
+                flash = 0;
+                hueDrift = 0;
+                restyle();
+            }
+        }
+    }
+
+    private void audioTick() {
+        boolean changed = false;
+        int beats = audio.getBeatCount();
+        int newBeats = beats - lastBeat;
+        lastBeat = beats;
+        if (beatStep && newBeats > 0 && !trail.isEmpty()) {
+            for (Stroke st : trail) {
+                st.age += Math.min(4, newBeats);
+            }
+            changed = true;
+        }
+        int kicks = audio.getKickCount();
+        if (pulse > 0) {
+            if (kicks != lastKick) {
+                flash = 1;
+                changed = true;
+            } else if (flash > 0.01f) {
+                flash *= 0.82f;
+                changed = true;
+            } else if (flash != 0) {
+                flash = 0;
+                changed = true;
+            }
+        }
+        lastKick = kicks;
+        if (shift > 0) {
+            hueDrift = (hueDrift + shift / 100f * (0.0015f + 0.03f * audio.getLevel())) % 1f;
+            changed = true;
+        }
+        if (changed && !trail.isEmpty()) {
+            restyle();
+        }
+    }
+
+    private static Color rotate(Color c, float by) {
+        float[] hsb = Color.RGBtoHSB(c.getRed(), c.getGreen(), c.getBlue(), null);
+        float h = hsb[0] + by;
+        return Color.getHSBColor(h - (float) Math.floor(h), hsb[1], hsb[2]);
     }
 
     private static Color opaque(Color c) {
@@ -256,6 +370,9 @@ public class GradientTrail extends AlcModule implements AlcConstants {
             Point p = e.getPoint();
             int speed = (Math.abs(p.x - oldP.x) + Math.abs(p.y - oldP.y)) / 2;
             double d = speed * multiplier;
+            if (swell > 0) {
+                d *= 1 + 3 * swell / 100f * audio.getBass();   // the bass stretches the stroke
+            }
             double angle = Math.atan2(p.y - oldP.y, p.x - oldP.x);
             Point pt = new Point((int) (p.x + d * Math.cos(angle)), (int) (p.y + d * Math.sin(angle)));
             if (freeform) {
@@ -336,9 +453,19 @@ public class GradientTrail extends AlcModule implements AlcConstants {
             }
             float t = trailLength > 1 ? Math.min(1f, st.age / (trailLength - 1)) : 1f;
             Color c = blend(t);
+            if (shift > 0 && hueDrift != 0) {
+                c = rotate(c, hueDrift);
+            }
             float fade = fadeLength > 0 ? Math.min(1f, (trailLength - st.age) / fadeLength) : 1f;
+            // a kick flashes the newest strokes towards white and solid
+            float fl = pulse > 0 ? flash * pulse / 100f * Math.max(0f, 1f - st.age / Math.max(3f, trailLength * 0.5f)) : 0f;
+            if (fl > 0) {
+                c = new Color(Math.round(c.getRed() + (255 - c.getRed()) * fl * 0.6f),
+                        Math.round(c.getGreen() + (255 - c.getGreen()) * fl * 0.6f),
+                        Math.round(c.getBlue() + (255 - c.getBlue()) * fl * 0.6f));
+            }
             // Kinseam: only touch strokes whose look actually changes this step
-            int fadeKey = Math.round(fade * 255);
+            int fadeKey = Math.round(fade * 255) + 256 * Math.round(fl * 255);
             if (c.getRGB() == st.lastRgb && fadeKey == st.lastFade) {
                 continue;
             }
@@ -347,7 +474,9 @@ public class GradientTrail extends AlcModule implements AlcConstants {
             changed = true;
             for (int i = 0; i < st.shapes.size(); i++) {
                 AlcShape s = st.shapes.get(i);
-                s.setAlpha(Math.max(0, Math.min(255, Math.round(st.baseAlpha[i] * fade))));
+                float a = st.baseAlpha[i] * fade;
+                a += (255 - a) * fl;
+                s.setAlpha(Math.max(0, Math.min(255, Math.round(a))));
                 s.setColor(c);
             }
         }

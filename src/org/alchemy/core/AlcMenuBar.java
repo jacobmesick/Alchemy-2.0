@@ -282,6 +282,16 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         pinItem.setSelected(Alchemy.toolBar.isPinned());
         viewMenu.add(pinItem);
 
+        // Kinseam: the Colour Palette window (also the Palette button on the colour bar)
+        AlcMenuItem paletteItem = new AlcMenuItem(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcPaletteWindow.open();
+            }
+        });
+        paletteItem.setup("Colour Palette...");
+        viewMenu.add(paletteItem);
+
         viewMenu.add(new JSeparator());
 
         // Load Background Image
@@ -824,6 +834,19 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         }
 
         this.add(helpMenu);
+
+        // Kinseam: the logo at the left, the status readout at the right
+        if (Alchemy.OS != OS_MAC) {
+            javax.swing.ImageIcon logo = AlcUtil.getImageIcon("kinseam-icon-16.png");
+            if (logo != null) {
+                javax.swing.JLabel mark = new javax.swing.JLabel(logo);
+                mark.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
+                mark.setToolTipText("Kinseam");
+                this.add(mark, 0);
+            }
+            this.add(javax.swing.Box.createHorizontalGlue());
+            this.add(new AlcStatus());
+        }
     }
 
     /** Get a string from the resource bundle */

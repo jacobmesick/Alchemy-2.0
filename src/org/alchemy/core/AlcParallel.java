@@ -130,10 +130,9 @@ public final class AlcParallel implements AlcConstants {
             Object o = items.get(i);
             if (o instanceof AlcShape) {
                 AlcShape s = (AlcShape) o;
-                Rectangle2D b = s.path.getBounds2D();
-                float pad = (s.style == STYLE_STROKE ? s.lineWidth : 0) + 2;
-                top[i] = (float) b.getMinY() + dy - pad;
-                bottom[i] = (float) b.getMaxY() + dy + pad;
+                Rectangle2D b = s.drawBounds();   // mirrored copies included
+                top[i] = (float) b.getMinY() + dy;
+                bottom[i] = (float) b.getMaxY() + dy;
             } else {
                 Sprite sp = (Sprite) o;
                 top[i] = sp.y + dy;
@@ -204,6 +203,20 @@ public final class AlcParallel implements AlcConstants {
             g.draw(s.path);
         } else {
             g.fill(s.path);
+        }
+        // Kinseam Live Mirror: the same stroke again through each mirror transform
+        java.awt.geom.AffineTransform[] m = s.mirror;
+        if (m != null) {
+            java.awt.geom.AffineTransform saved = g.getTransform();
+            for (java.awt.geom.AffineTransform t : m) {
+                g.transform(t);
+                if (s.style == STYLE_STROKE) {
+                    g.draw(s.path);
+                } else {
+                    g.fill(s.path);
+                }
+                g.setTransform(saved);
+            }
         }
     }
 }

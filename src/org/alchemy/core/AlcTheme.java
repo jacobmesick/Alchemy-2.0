@@ -47,6 +47,35 @@ public final class AlcTheme {
     private AlcTheme() {
     }
 
+    private static String fontName;
+
+    /**
+     * The interface font: Noto Sans (bundled, so Kinseam looks the same on every computer)
+     * on the Celadon theme, the system sans serif on Classic.
+     */
+    static java.awt.Font font(int style, float size) {
+        if (fontName == null) {
+            fontName = "SansSerif";
+            if (CELADON) {
+                try {
+                    for (String f : new String[]{"NotoSans-Regular.ttf", "NotoSans-Bold.ttf"}) {
+                        java.io.InputStream in = AlcTheme.class.getResourceAsStream("/org/alchemy/data/fonts/" + f);
+                        if (in == null) {
+                            continue;
+                        }
+                        java.awt.Font font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, in);
+                        in.close();
+                        java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().registerFont(font);
+                        fontName = font.getFamily();
+                    }
+                } catch (Exception e) {
+                    fontName = "SansSerif";
+                }
+            }
+        }
+        return new java.awt.Font(fontName, style, Math.round(size));
+    }
+
     static Color bg() {
         return CELADON ? C_BG : new Color(225, 225, 225);
     }
@@ -138,9 +167,11 @@ public final class AlcTheme {
             UIManager.put("textBackground", CELADON_GREEN);
             UIManager.put("textHighlight", CELADON_GREEN);
             UIManager.put("textHighlightText", BONE);
+            UIManager.put("defaultFont", new javax.swing.plaf.FontUIResource(font(java.awt.Font.PLAIN, 12)));
             UIManager.setLookAndFeel("javax.swing.plaf.nimbus.NimbusLookAndFeel");
             // the menu bar: flat, same colour as the menus, bone text
             javax.swing.UIDefaults d = UIManager.getLookAndFeelDefaults();
+            d.put("defaultFont", new javax.swing.plaf.FontUIResource(font(java.awt.Font.PLAIN, 12)));
             javax.swing.Painter<javax.swing.JComponent> flat = new javax.swing.Painter<javax.swing.JComponent>() {
 
                 public void paint(java.awt.Graphics2D g, javax.swing.JComponent c, int w, int h) {

@@ -136,19 +136,19 @@ public interface AlcConstants {
     // FONTS 
     //////////////////////////////////////////////////////////////
     /** Font - Sanserif plain 9pt */
-    static final Font FONT_SMALLER = new Font("sansserif", Font.PLAIN, 9);
+    static final Font FONT_SMALLER = AlcTheme.font(Font.PLAIN, 9);
     /** Font - Sanserif plain 10pt */
-    static final Font FONT_SMALL = new Font("sansserif", Font.PLAIN, 10);
+    static final Font FONT_SMALL = AlcTheme.font(Font.PLAIN, 10);
     /** Font - Sanserif plain 11pt */
-    static final Font FONT_MEDIUM = new Font("sansserif", Font.PLAIN, 11);
+    static final Font FONT_MEDIUM = AlcTheme.font(Font.PLAIN, 11);
     /** Font - Sanserif plain 12pt */
-    static final Font FONT_LARGE = new Font("sansserif", Font.PLAIN, 12);
+    static final Font FONT_LARGE = AlcTheme.font(Font.PLAIN, 12);
     /** Font - Sanserif bold 10pt */
-    static final Font FONT_SMALL_BOLD = new Font("sansserif", Font.BOLD, 10);
+    static final Font FONT_SMALL_BOLD = AlcTheme.font(Font.BOLD, 10);
     /** Font - Sanserif bold 11pt */
-    static final Font FONT_MEDIUM_BOLD = new Font("sansserif", Font.BOLD, 11);
+    static final Font FONT_MEDIUM_BOLD = AlcTheme.font(Font.BOLD, 11);
     /** Font - Sanserif bold 12pt */
-    static final Font FONT_LARGE_BOLD = new Font("sansserif", Font.BOLD, 12);
+    static final Font FONT_LARGE_BOLD = AlcTheme.font(Font.BOLD, 12);
     //
 
     //////////////////////////////////////////////////////////////

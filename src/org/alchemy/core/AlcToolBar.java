@@ -137,6 +137,41 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     // ------------------------------------------------------------ colour bar (Kinseam)
 
     @Override
+    void refreshSwatch() {
+        swatchColorButton.refresh();
+        setSwatchLRButtons();
+        setRemoveColorButton();
+    }
+
+    /** The Create button wears the current brush's icon (with a small arrow: it opens the brushes) */
+    @Override
+    void createChanged() {
+        if (createButton == null || Alchemy.plugins == null) {
+            return;
+        }
+        int i = Alchemy.plugins.currentCreate;
+        if (i < 0 || i >= Alchemy.plugins.creates.length) {
+            return;
+        }
+        AlcModule m = Alchemy.plugins.creates[i];
+        javax.swing.ImageIcon icon = AlcUtil.getImageIcon(m.getIconUrl());
+        if (icon != null && icon.getIconWidth() > 0) {
+            int w = Math.max(28, icon.getIconWidth() + 6), h = Math.max(24, icon.getIconHeight());
+            java.awt.image.BufferedImage im = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = im.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            icon.paintIcon(null, g, 0, (h - icon.getIconHeight()) / 2);
+            g.setColor(AlcTheme.text());
+            g.fillPolygon(new int[]{w - 6, w - 1, w - 3}, new int[]{h - 6, h - 6, h - 3}, 3);
+            g.dispose();
+            createButton.setIcon(new javax.swing.ImageIcon(im));
+            createButton.setRolloverIcon(null);
+            createButton.setPressedIcon(null);
+        }
+        createButton.setToolTipText("Brush: " + m.getName() + " - click for the Brushes panel (K), right-click for the list");
+    }
+
+    @Override
     JComponent getColorBar() {
         return colorBar;
     }
@@ -551,6 +586,17 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         //total top margin is 8 - 2 by Jpanel, 6 here
         swatchMenuButton.setBorder(BorderFactory.createEmptyBorder(6, 5, 0, 5));
         swatchTools.add(swatchMenuButton);
+
+        // Kinseam: the Colour Palette window (recovered from the Dec 2 build)
+        AlcButton paletteButton = new AlcButton(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcPaletteWindow.open();
+            }
+        });
+        paletteButton.setup("Palette", "Open your colour palettes: click a colour to draw with it, edit and save palettes",
+                AlcUtil.getUrlPath("palette-window.png"));
+        swatchTools.add(paletteButton);
         swatchTools.add(new AlcSeparator());
         
         //////////////////////////////////////////////////////////////
