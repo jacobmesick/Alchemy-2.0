@@ -2022,6 +2022,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         setPenLocation(event);
         if (isAutoToggleToolBar()) {
             Alchemy.toolBar.toggleToolBar(event.getY());
+            Alchemy.toolBar.toggleColorBar(event.getY());
         }
         if (events) {
             // Pass to the current create module
@@ -2052,6 +2053,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                 !Alchemy.preferences.simpleToolBar && event.getY() >= Alchemy.toolBar.getTotalHeight()) {
             Alchemy.toolBar.setToolBarVisible(false);
         }
+        Alchemy.toolBar.canvasPressed(event.getY());
         
         if(event.getButton()!=MouseEvent.BUTTON1&&zoomMousing){
             stopZoomMousing();

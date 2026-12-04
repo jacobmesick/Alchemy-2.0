@@ -67,7 +67,7 @@ class AlcPreferences implements AlcConstants {
     /** Ok Button */
     private JButton okButton;
     /** Size of the preferences window */
-    private final Dimension prefsWindowSize = new Dimension(500, 500);
+    private final Dimension prefsWindowSize = new Dimension(520, 580);   // Kinseam: room for the buttons below the module list
     /** Height of the tab panel */
     private final int tabPanelHeight = 65;
     //////////////////////////////////////////////////////////////
@@ -394,7 +394,7 @@ class AlcPreferences implements AlcConstants {
         sessionPanel = getSessionPanel();
 
         // Add only the general panel
-        bgPanel.add(generalPanel, BorderLayout.PAGE_START);
+        bgPanel.add(generalPanel, BorderLayout.CENTER);
         prefsWindow.setTitle(Alchemy.bundle.getString("generalTitle"));
 
         // BUTTON PANEL
@@ -427,7 +427,7 @@ class AlcPreferences implements AlcConstants {
         }
         if (currentTab == SESSION) {
             bgPanel.remove(sessionPanel);
-            bgPanel.add(generalPanel, BorderLayout.PAGE_START);
+            bgPanel.add(generalPanel, BorderLayout.CENTER);
             prefsWindow.setTitle(Alchemy.bundle.getString("generalTitle"));
             currentTab = GENERAL;
             generalTabButton.setSelected(true);
@@ -511,7 +511,7 @@ class AlcPreferences implements AlcConstants {
                     public void actionPerformed(ActionEvent e) {
                         if (currentTab == SESSION) {
                             bgPanel.remove(sessionPanel);
-                            bgPanel.add(generalPanel, BorderLayout.PAGE_START);
+                            bgPanel.add(generalPanel, BorderLayout.CENTER);
                             prefsWindow.setTitle(Alchemy.bundle.getString("generalTitle"));
                             currentTab = GENERAL;
                             bgPanel.revalidate();
@@ -635,7 +635,7 @@ class AlcPreferences implements AlcConstants {
         gp.add(modulesLabelPanel);
         gp.add(getModulesPane());
         
-        JLabel restart5 = new JLabel("These Options Require Alchemy To Be Restarted");
+        JLabel restart5 = new JLabel("These options need Kinseam to be restarted");
         restart5.setFont(FONT_SMALL);
         restart5.setForeground(Color.GRAY);
         restart5.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
@@ -651,7 +651,10 @@ class AlcPreferences implements AlcConstants {
         //Create the scroll pane and add the panel to it.
         scrollPane = new JScrollPane(modulesPanel, JScrollPane.VERTICAL_SCROLLBAR_ALWAYS, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         //scrollPane.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));
-        scrollPane.setPreferredSize(new Dimension(prefsWindowSize.width - 30, 230));
+        scrollPane.setPreferredSize(new Dimension(prefsWindowSize.width - 30, 250));
+        // Kinseam: the list gives way (and scrolls) rather than running over the buttons
+        scrollPane.setMinimumSize(new Dimension(100, 60));
+        scrollPane.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         return scrollPane;
     }

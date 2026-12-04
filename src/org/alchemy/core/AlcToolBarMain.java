@@ -25,11 +25,18 @@ import javax.swing.JPanel;
 class AlcToolBarMain extends JPanel implements AlcConstants{
 
     private int height = 60;
+    /** Kinseam: the colour bar sits at the bottom of the window, so its edge line goes on top */
+    private final boolean lineOnTop;
 
     /** Creates a new instance of AlcMainToolBar
      * @param root Reference to the root
      */
     AlcToolBarMain() {
+        this(false);
+    }
+
+    AlcToolBarMain(boolean lineOnTop) {
+        this.lineOnTop = lineOnTop;
 
         // Allow a transparent background
         this.setOpaque(false);
@@ -59,8 +66,8 @@ class AlcToolBarMain extends JPanel implements AlcConstants{
             g2.setPaint(gradientPaint);
             g2.fillRect(0, 0, targetWidth, this.height);
             g2.setPaint(COLOR_UI_LINE);
-            int heightMinusOne = this.height - 1;
-            g2.drawLine(0, heightMinusOne, targetWidth, heightMinusOne);
+            int lineY = lineOnTop ? 0 : this.height - 1;
+            g2.drawLine(0, lineY, targetWidth, lineY);
         }
     }
 

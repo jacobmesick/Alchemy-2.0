@@ -55,6 +55,14 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     private AlcSettingsWindow autoWindow, motionWindow;
     /** Kinseam: the Create menu items, so presets can switch brush from MIDI */
     private final java.util.List<AlcRadioButtonMenuItem> createMenuItems = new java.util.ArrayList<AlcRadioButtonMenuItem>();
+    /** Kinseam: the colour palette as its own bar along the bottom of the window */
+    private JPanel colorBar;
+    private boolean colorBarVisible, colorBarKeyedOn;
+    /** Kinseam: Style, Over and Line Weight - lent to the Brushes panel while it is open */
+    private JPanel mainTools;
+    private JComponent[] commonControls;
+    private AlcSeparator commonSeparator;
+
     /** Kinseam: the Brushes side panel and the brushes it lists */
     private AlcBrushPanel brushPanel;
     private final java.util.List<AlcModule> brushModules = new java.util.ArrayList<AlcModule>();
@@ -72,7 +80,100 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
 
     @Override
     void brushPanelChanged() {
+        if (brushPanelOpen()) {
+            lendCommonControls(brushPanel.strokeRow());
+        } else {
+            lendCommonControls(null);
+        }
         refreshSubToolBar();
+    }
+
+    /** Move Style, Over and Line Weight into the Brushes panel, or (target null) back to the toolbar */
+    private void lendCommonControls(java.awt.Container target) {
+        if (commonControls == null) {
+            return;
+        }
+        if (target != null) {
+            for (JComponent c : commonControls) {
+                target.add(c);
+            }
+            target.revalidate();
+            target.repaint();
+        } else {
+            for (int i = 0; i < commonControls.length; i++) {
+                if (commonControls[i].getParent() != mainTools) {
+                    mainTools.add(commonControls[i], i);
+                }
+            }
+        }
+        commonSeparator.setVisible(target == null);
+        mainTools.revalidate();
+        mainTools.repaint();
+    }
+
+    // ------------------------------------------------------------ colour bar (Kinseam)
+
+    @Override
+    JComponent getColorBar() {
+        return colorBar;
+    }
+
+    @Override
+    boolean isColorBarVisible() {
+        return colorBarVisible;
+    }
+
+    private int colorBarHeight() {
+        return swatchToolBar.getHeight();
+    }
+
+    /** Put the colour bar along the bottom of the window */
+    private void layoutColorBar() {
+        java.awt.Container p = colorBar.getParent();
+        if (p != null) {
+            colorBar.setBounds(0, p.getHeight() - colorBarHeight(), p.getWidth(), colorBarHeight());
+            colorBar.revalidate();
+        }
+    }
+
+    void setColorBarVisible(boolean visible) {
+        if (visible == colorBarVisible) {
+            return;
+        }
+        colorBarVisible = visible;
+        if (visible) {
+            layoutColorBar();
+        } else {
+            colorBarKeyedOn = false;
+            colorButton.hidePopup();
+            swatchMenuButton.hidePopup();
+            Alchemy.canvas.restoreCursor();
+        }
+        colorBar.setVisible(visible);
+        Alchemy.canvas.setEvents(!visible && !toolBarVisible);
+    }
+
+    @Override
+    void toggleColorBar(int y) {
+        java.awt.Container p = colorBar.getParent();
+        if (p == null) {
+            return;
+        }
+        int h = p.getHeight();
+        if (y > h - 10) {
+            setColorBarVisible(true);
+        } else if (colorBarVisible && y < h - colorBarHeight() - 5 && !colorBarKeyedOn
+                && !colorButton.isPopupVisible() && !swatchMenuButton.isPopupVisible()) {
+            setColorBarVisible(false);
+        }
+    }
+
+    @Override
+    void canvasPressed(int y) {
+        java.awt.Container p = colorBar.getParent();
+        if (colorBarVisible && p != null && y < p.getHeight() - colorBarHeight()) {
+            setColorBarVisible(false);
+        }
     }
 
     @Override
@@ -190,6 +291,10 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         
         // Create the swatch toolbar, don't show till toolbar flip
         swatchToolBar = loadSwatchBar();
+        colorBar = new JPanel(new BorderLayout());
+        colorBar.setOpaque(false);
+        colorBar.add(swatchToolBar, BorderLayout.CENTER);
+        colorBar.setVisible(false);
         
         // Create and add the sub toolbar
         subToolBar = loadSubToolBar();
@@ -279,7 +384,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         deswatchButton.setup("", getS("flipToolbarDescription"), AlcUtil.getUrlPath("switch-swatch.png"));
         //total top margin is 8 - 2 by Jpanel, 6 here
         deswatchButton.setBorder(BorderFactory.createEmptyBorder(6, 5, 6, 5));
-        swatchTools.add(deswatchButton);
+        // Kinseam: the colour palette is its own bar now - no flip button
  
         //////////////////////////////////////////////////////////////
         // Swatch Menu
@@ -708,7 +813,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         AlcButton reswatchButton = new AlcButton(toolBarFlipAction);
         reswatchButton.setup("", getS("flipToolbarDescription"), AlcUtil.getUrlPath("switch-tools.png"));
         reswatchButton.setBorder(BorderFactory.createEmptyBorder(0, 0, 5, 0));
-        toolBar.add(reswatchButton);
+        // Kinseam: no flip button - the colour palette is its own bar at the bottom (TAB shows it)
 
         //////////////////////////////////////////////////////////////
         // STYLE BUTTON
@@ -822,11 +927,14 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         Alchemy.shortcuts.setShortcut(lineWidthSpinner, KeyEvent.VK_CLOSE_BRACKET, "lineWeightUpTitle", lineWidthUpAction);
 
         toolBar.add(lineWidthSpinner);
+        mainTools = toolBar;
+        commonControls = new JComponent[]{styleButton, underOverButton, lineWidthSpinner};
 
         //////////////////////////////////////////////////////////////
         // SEPARATOR
         //////////////////////////////////////////////////////////////
-        toolBar.add(new AlcSeparator());
+        commonSeparator = new AlcSeparator();
+        toolBar.add(commonSeparator);
 
         //////////////////////////////////////////////////////////////
         // CREATE
@@ -1070,7 +1178,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         // Shortcuts - Modifier Delete/Backspace
         Alchemy.shortcuts.setShortcut(clearButton, KeyEvent.VK_BACK_SPACE, "clearTitle", clearAction, KEY_MODIFIER);
         Alchemy.canvas.getActionMap().put(clearTitle, clearAction);
-        // Kinseam: Clear sits at the right edge (added below), away from the other tools
+        // Kinseam: Clear is added after Textures, at the end of the tools
 
         //////////////////////////////////////////////////////////////
         // SPOUT BUTTON (Kinseam)
@@ -1259,6 +1367,9 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         texturesFolderButton.setup("Textures", "Open the textures folder - background images (pick one in View > Textures)",
                 AlcUtil.getUrlPath("folder-textures.png"));
         toolBar.add(texturesFolderButton);
+        // Kinseam: Clear sits at the end of the tools, next to Textures
+        toolBar.add(new AlcSeparator());
+        toolBar.add(clearButton);
 
         //////////////////////////////////////////////////////////////
         // DETACH BUTTON
@@ -1297,7 +1408,6 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         JPanel rightSide = new JPanel();
         rightSide.setOpaque(false);
         rightSide.setLayout(new FlowLayout(FlowLayout.RIGHT, 10, 8));
-        rightSide.add(clearButton);
         JPanel rightGroup = new JPanel(new BorderLayout());
         rightGroup.setOpaque(false);
         rightGroup.add(rightSide, BorderLayout.CENTER);
@@ -1322,6 +1432,9 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     void resizeToolBar( Dimension windowSize) {
         this.setBounds(0, 0, windowSize.width, totalHeight);
         this.windowSize = windowSize;
+        if (colorBarVisible) {
+            layoutColorBar();
+        }
         this.revalidate();
         this.repaint();
         checkSubSections();
@@ -1392,7 +1505,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         if (visible != toolBarVisible) {
             this.setVisible(visible);
             toolBarVisible = visible;
-            Alchemy.canvas.setEvents(!visible);
+            Alchemy.canvas.setEvents(!visible && !colorBarVisible);
             if (!visible) {
                 // Be sure to set the cursor back to the cross hair
                 Alchemy.canvas.restoreCursor();
@@ -1825,39 +1938,14 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         rClickPicker.refreshRClick();
     }
     @Override
+    /** TAB: Kinseam shows or hides the colour bar at the bottom of the window */
     public void flipToolBar(){
-        //is toolbar currently set to "swatch view"? intitially false.
-        if(swatched){
-          toolBars.remove(swatchToolBar);
-          colorButton.hidePopup();
-
-          toolBars.add("Center", mainToolBar);
-
-          refreshSubToolBar();
-          swatched=false;
-       } else {
-          toolBars.remove(mainToolBar);
-          subToolBar.setVisible(false);
-
-          createButton.hidePopup();
-          if (affectButton != null) {
-              affectButton.hidePopup();
-          }
-          toolBars.add("Center", swatchToolBar);
-
-          swatched=true;
-
-          refreshToolBar();
-       }
- 
-       //set to "keyed on" when poped up with TAB key
-       if (!Alchemy.preferences.paletteAttached) {          
-            if (!toolBarVisible) {
-                setToolBarVisible(true);
-                toolBarKeyedOn = true;
-            }
-       }else{
-           Alchemy.palette.flipRefresh();
-       }        
+        if (colorBarVisible) {
+            setColorBarVisible(false);
+        } else {
+            setColorBarVisible(true);
+            // keyed on: it stays until TAB again or a click on the canvas
+            colorBarKeyedOn = true;
+        }
     }
 }

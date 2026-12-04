@@ -138,6 +138,10 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
         // Add the UI on top of the canvas
         layeredPane.add(Alchemy.canvas, new Integer(1));
         layeredPane.add(Alchemy.toolBar, new Integer(2));
+        // Kinseam: the colour palette bar along the bottom edge
+        if (Alchemy.toolBar.getColorBar() != null) {
+            layeredPane.add(Alchemy.toolBar.getColorBar(), new Integer(2));
+        }
 
         // FRAME
         layeredPane.setPreferredSize(windowSize);

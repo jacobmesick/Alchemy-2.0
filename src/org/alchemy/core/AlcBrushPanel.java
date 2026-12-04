@@ -39,6 +39,12 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
     private final JTextArea about = new JTextArea();
     private final JSplitPane split;
     private final Preview preview = new Preview();
+    /** Style, Over and Line Weight - every brush has them; lent by the toolbar while this panel is open */
+    private final JPanel strokeRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 2));
+    /** The height the user dragged the panel to (0: as tall as the main window) */
+    private int userHeight = PREFS.getInt("height", 0);
+    /** The height Kinseam last gave the panel when docking it */
+    private int placedHeight = -1;
     private AlcToolBarSubSection section;
     /** Stuck to the main window: follows it when it moves or changes size */
     private boolean docked = PREFS.getBoolean("docked", true);
@@ -101,7 +107,14 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
 
         JPanel lower = new JPanel(new BorderLayout());
         lower.setBackground(bg);
-        lower.add(titled("PREVIEW", preview, bg), BorderLayout.NORTH);
+        strokeRow.setOpaque(false);
+        strokeRow.setBorder(new EmptyBorder(0, 4, 6, 4));
+        JPanel top = new JPanel();
+        top.setOpaque(false);
+        top.setLayout(new BoxLayout(top, BoxLayout.PAGE_AXIS));
+        top.add(titled("PREVIEW", preview, bg));
+        top.add(titled("STROKE", strokeRow, bg));
+        lower.add(top, BorderLayout.NORTH);
         lower.add(titled("PROPERTIES", propScroll, bg), BorderLayout.CENTER);
         split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, titled("BRUSHES", gridScroll, surface), lower);
         split.setBorder(null);
@@ -145,6 +158,12 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
                     return;
                 }
                 PREFS.putInt("width", getWidth());
+                // the bottom edge stays where the user drags it, docked or not
+                // (sizes Kinseam set itself while docking don't count)
+                if (getHeight() != placedHeight) {
+                    userHeight = getHeight();
+                    PREFS.putInt("height", userHeight);
+                }
                 grid.revalidate();
                 if (docked) {
                     dock();
@@ -284,6 +303,11 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         }
     }
 
+    /** Where the toolbar puts Style, Over and Line Weight while the panel is open */
+    JPanel strokeRow() {
+        return strokeRow;
+    }
+
     // ---------------------------------------------------------------- docking
 
     /** Where the panel sits when docked: just right of the main window, or over its
@@ -302,12 +326,16 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         }
         int y = Math.max(area.y, w.y);
         int bottom = Math.min(area.y + area.height, w.y + w.height);
-        return new Rectangle(x, y, width, Math.max(240, bottom - y));
+        int h = userHeight > 0 ? userHeight : bottom - y;
+        h = Math.min(h, area.y + area.height - y);
+        return new Rectangle(x, y, width, Math.max(240, h));
     }
 
     private void dock() {
         placing = true;
-        setBounds(dockBounds());
+        Rectangle b = dockBounds();
+        placedHeight = b.height;
+        setBounds(b);
         placing = false;
     }
 

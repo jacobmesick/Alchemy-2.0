@@ -67,6 +67,24 @@ public abstract class AlcAbstractToolBar extends JPanel implements AlcConstants 
     void openBrushPanelAtStartup() {
     }
 
+    /** Kinseam: the colour bar along the bottom of the window, or null */
+    javax.swing.JComponent getColorBar() {
+        return null;
+    }
+
+    /** Kinseam: show or hide the colour bar as the pen nears the bottom edge */
+    void toggleColorBar(int y) {
+    }
+
+    /** Kinseam: a press on the canvas - hide the colour bar if it was above it */
+    void canvasPressed(int y) {
+    }
+
+    /** Kinseam: is the colour bar showing? */
+    boolean isColorBarVisible() {
+        return false;
+    }
+
     void refreshColorButton() {
     }
 
