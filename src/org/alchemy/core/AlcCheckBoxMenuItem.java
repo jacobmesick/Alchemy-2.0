@@ -82,6 +82,8 @@ class AlcCheckBoxMenuItem extends JCheckBoxMenuItem implements AlcShortcutInterf
         // Top Left Bottom Right
         this.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
         this.setOpaque(true);
+        // Kinseam: theme text colour (bone white on the Celadon theme)
+        this.setForeground(AlcTheme.text());
         if (Alchemy.OS != OS_LINUX) {
             this.setBackground(AlcToolBar.COLOR_UI_HIGHLIGHT);
         }

@@ -60,6 +60,8 @@ class AlcMenuItem extends JMenuItem implements AlcShortcutInterface, AlcConstant
         // Top Left Bottom Right
         this.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
         this.setOpaque(true);
+        // Kinseam: theme text colour (bone white on the Celadon theme)
+        this.setForeground(AlcTheme.text());
         if(Alchemy.OS != OS_LINUX){
             this.setBackground(COLOR_UI_HIGHLIGHT);
         }

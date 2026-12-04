@@ -158,6 +158,19 @@ public final class AlcTheme {
             d.put("MenuBar:Menu[Enabled].textForeground", BONE);
             d.put("MenuBar:Menu[Selected].textForeground", GOLD_LIGHT);
             d.put("MenuBar:Menu[Disabled].textForeground", new Color(0x6E8579));
+            // menu and list text (the menus, the Affect list) in bone white, as in the Properties box
+            for (String k : new String[]{"MenuItem", "CheckBoxMenuItem", "RadioButtonMenuItem", "Menu"}) {
+                for (String st : new String[]{"Enabled", "MouseOver", "Selected", "MouseOver+Selected", "Enabled+Selected"}) {
+                    d.put(k + "[" + st + "].textForeground", BONE);
+                }
+                d.put(k + "[Disabled].textForeground", new Color(0x6E8579));
+                d.put(k + ":MenuItemAccelerator[Enabled].textForeground", MUTED);
+                d.put(k + ":MenuItemAccelerator[MouseOver].textForeground", BONE);
+            }
+            d.put("MenuItem.foreground", BONE);
+            d.put("Menu.foreground", BONE);
+            d.put("CheckBoxMenuItem.foreground", BONE);
+            d.put("RadioButtonMenuItem.foreground", BONE);
             return true;
         } catch (Exception e) {
             System.err.println("Kinseam: Celadon theme unavailable, using the system look - " + e);

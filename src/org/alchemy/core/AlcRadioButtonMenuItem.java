@@ -81,6 +81,8 @@ class AlcRadioButtonMenuItem extends JRadioButtonMenuItem implements AlcShortcut
         this.setText(title);
         // Top Left Bottom Right
         this.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
+        // Kinseam: theme text colour (bone white on the Celadon theme)
+        this.setForeground(AlcTheme.text());
         if (Alchemy.OS != OS_LINUX) {        
             this.setBackground(COLOR_UI_HIGHLIGHT);
         }

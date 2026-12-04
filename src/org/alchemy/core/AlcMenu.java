@@ -34,6 +34,8 @@ class AlcMenu extends JMenu implements AlcConstants {
         // Top Left Bottom Right
         this.setBorder(BorderFactory.createEmptyBorder(4, 5, 4, 2));
         //this.setBackground(AlcToolBar.toolBarAlphaHighlightColor);
+        // Kinseam: theme text colour (bone white on the Celadon theme)
+        this.setForeground(AlcTheme.text());
         if (Alchemy.OS != OS_LINUX) {
             this.setBackground(COLOR_UI_HIGHLIGHT);
         }
