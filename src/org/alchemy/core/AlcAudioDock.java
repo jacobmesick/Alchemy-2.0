@@ -38,6 +38,9 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
     private final int[] lastHits = new int[AlcAudioBands.COUNT];
 
     private final JLabel status = new JLabel(" ");
+    private final AlcAudioClock clock = AlcAudioClock.get();
+    private final JLabel tempoLabel = dim("Tempo");
+    private final JToggleButton lockBox = new JToggleButton("Lock");
     private final JComboBox inputBox = new JComboBox();
     private boolean filling;
     private final JComboBox presetBox = new JComboBox();
@@ -119,6 +122,42 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
         input.add(gap(4));
         input.add(left(dim("Level")));
         input.add(full(new Meter()));
+        // tempo clock (for brushes timed to bar divisions)
+        input.add(gap(6));
+        input.add(left(tempoLabel));
+        JPanel tempo = new JPanel(new GridLayout(1, 3, 4, 0));
+        tempo.setOpaque(false);
+        JButton tap = new JButton("Tap");
+        tap.setToolTipText("Tap along to set the tempo (locks it)");
+        tap.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                clock.tap();
+                lockBox.setSelected(clock.isLocked());
+            }
+        });
+        lockBox.setSelected(clock.isLocked());
+        lockBox.setToolTipText("Hold the tempo steady instead of following the detected BPM");
+        lockBox.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                clock.setLocked(lockBox.isSelected());
+            }
+        });
+        JButton sync = new JButton("Resync");
+        sync.setToolTipText("Press on the 1: the bar starts now");
+        sync.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                clock.resync();
+            }
+        });
+        for (AbstractButton b : new AbstractButton[]{tap, lockBox, sync}) {
+            b.setFont(FONT_SMALL);
+            b.setFocusable(false);
+            tempo.add(b);
+        }
+        input.add(full(tempo));
         col.add(input);
         col.add(line());
 
@@ -449,6 +488,7 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
     private void tick() {
         float bpm = audio.getBpm();
         boolean on = audio.isRunning();
+        tempoLabel.setText(String.format("Tempo %.0f BPM%s  \u00B7  beat %d", clock.getBpm(), clock.isLocked() ? " (locked)" : "", clock.beatOfBar()));
         status.setText(audio.getStatus() + (bpm > 0 ? String.format("  \u00B7  %.0f BPM", bpm) : ""));
         status.setForeground(on && audio.msSinceBeat() < 120 ? AlcTheme.accent() : AlcTheme.textDim());
         int[] hits = {0, audio.getKickCount(), audio.getSnareCount(), audio.getHatCount(), 0};
@@ -517,6 +557,22 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
                 pills.add(p);
             }
             brushBox.add(full(pills));
+            JPanel timingRow = new JPanel(new BorderLayout(6, 0));
+            timingRow.setOpaque(false);
+            final JComboBox timing = new JComboBox(AlcAudioClock.DIVISIONS);
+            timing.setFont(FONT_SMALL);
+            timing.setSelectedIndex(mu.getTiming());
+            timing.setToolTipText("Hits: react to the hits it hears. 1/1 .. 1/16: pulse on the tempo clock (1/1 = once a bar, 1/4 = every beat)");
+            timing.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    mu.setTiming(timing.getSelectedIndex());
+                }
+            });
+            timingRow.add(dim("Timing"), BorderLayout.WEST);
+            timingRow.add(timing, BorderLayout.CENTER);
+            brushBox.add(gap(4));
+            brushBox.add(full(timingRow));
             addSlider(brushBox, "React", "How strongly the strokes move with the music", mu.getReact(), new AlcSubControls.Setter() {
 
                 public void set(int v) {

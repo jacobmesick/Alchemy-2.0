@@ -217,6 +217,9 @@ public final class AlcMusic {
     private java.util.prefs.Preferences prefs;
     private int listen = 0;
     private int swellAmt = 50, rippleAmt = 50;
+    /** 0 = react to detected hits; else a bar division of the tempo clock (AlcAudioClock.DIVISIONS) */
+    private int timing = 0;
+    private final long[] lastTick = {Long.MAX_VALUE};
 
     /** The music settings of a brush, or null if it has none */
     public static synchronized AlcMusic of(AlcModule m) {
@@ -235,6 +238,7 @@ public final class AlcMusic {
             listen = Math.max(0, Math.min(LISTEN.length - 1, prefs.getInt("listen", 0)));
             swellAmt = prefs.getInt("swell", 50);
             rippleAmt = prefs.getInt("ripple", 50);
+            timing = Math.max(0, Math.min(AlcAudioClock.DIVISIONS.length - 1, prefs.getInt("timing", 0)));
         }
         audio.use();
         startLive();
@@ -280,6 +284,16 @@ public final class AlcMusic {
         put("swell", v);
     }
 
+    public int getTiming() {
+        return timing;
+    }
+
+    public void setTiming(int v) {
+        timing = v;
+        lastTick[0] = Long.MAX_VALUE;
+        put("timing", v);
+    }
+
     public int getRipple() {
         return rippleAmt;
     }
@@ -320,6 +334,11 @@ public final class AlcMusic {
         if (!on) {
             return 0;
         }
+        if (timing > 0) {
+            // on the tempo clock: a flash on every tick of the chosen division
+            AlcAudioClock c = AlcAudioClock.get();
+            return pulse(c.msSinceTick(timing), Math.min(140, c.periodMs(timing) * 0.45));
+        }
         switch (listen) {
             case 4: return pulse(audio.msSinceSnare(), 140);
             case 5: return pulse(audio.msSinceHat(), 90);
@@ -352,6 +371,9 @@ public final class AlcMusic {
 
     /** true once for every new hit of the listened drum (kicks unless Snare or Hat) since the last call */
     public boolean kick() {
+        if (timing > 0) {
+            return AlcAudioClock.get().ticked(timing, lastTick) && on;
+        }
         int k = listen == 4 ? audio.getSnareCount() + 1000000 : listen == 5 ? audio.getHatCount() + 2000000 : audio.getKickCount();
         boolean hit = k != lastKick;
         lastKick = k;
