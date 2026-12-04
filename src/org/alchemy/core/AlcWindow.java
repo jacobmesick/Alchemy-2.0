@@ -193,7 +193,10 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
         this.setSize(Math.max(minWindowSize.width, this.getWidth()), Math.max(minWindowSize.height, this.getHeight()));
         // Get and set the new size of the window
         windowSize = this.getSize();
-        // Resize the UI and Canvas
+        // Resize the UI and Canvas (Kinseam: the window can resize before the toolbar exists)
+        if (Alchemy.toolBar == null || Alchemy.canvas == null) {
+            return;
+        }
         Alchemy.toolBar.resizeToolBar(windowSize);
         Alchemy.canvas.resizeCanvas(windowSize);
     }

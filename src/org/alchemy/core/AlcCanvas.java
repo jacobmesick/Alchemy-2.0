@@ -125,6 +125,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     private Point2D.Float penTilt = new Point2D.Float();
     /** Pen Location - if a pen is available this will be a float otherwise int */
     private Point2D.Float penLocation = new Point2D.Float();
+    private static final boolean DEBUG_PEN = Boolean.getBoolean("kinseam.debugPen");
     /** Pen location has changed or not */
     private boolean penLocationChanged = true;
     //////////////////////////////////////////////////////////////
@@ -2086,6 +2087,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     public void mousePressed(MouseEvent event) {
         AlcAutoDraw.get().observe(event);
         penDown = true;
+        if (DEBUG_PEN) {
+            System.out.println("[pen] press mouse=" + event.getX() + "," + event.getY() + " pen=" + penLocation.x + "," + penLocation.y
+                    + " type=" + penType + " pressure=" + penPressure + " canvas=" + getBounds());
+        }
         // Hide the toolbar when clicking on the canvas
         if (!AlcAutoDraw.get().isReplaying() && !Alchemy.preferences.paletteAttached && Alchemy.toolBar.isToolBarVisible() &&
                 !Alchemy.toolBar.isPinned() &&
