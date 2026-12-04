@@ -232,6 +232,7 @@ class AlcPreferences implements AlcConstants {
 
         prefs.putInt("Background Color", Alchemy.canvas.getBackgroundColor().getRGB());
         prefs.putInt("Color", Alchemy.canvas.getColor().getRGB());
+        prefs.putInt("Alpha", Alchemy.canvas.getAlpha());
         
         prefs.put("Export Directory", exportDirectory);
         

@@ -209,6 +209,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         this.smoothing = Alchemy.preferences.smoothing;
         this.bgColor = new Color(Alchemy.preferences.bgColor);
         currentColorSet.set(currentColorIndex, new Color(Alchemy.preferences.color));
+        // Kinseam: start with the last colour's transparency too
+        this.alpha = AlcPreferences.prefs != null ? Math.max(0, Math.min(255, AlcPreferences.prefs.getInt("Alpha", 255))) : 255;
 
         this.autoToggleToolBar = !Alchemy.preferences.paletteAttached;
         this.undoDepth = Alchemy.preferences.undoDepth;
@@ -1011,6 +1013,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             if (Alchemy.preferences.paletteAttached || Alchemy.preferences.simpleToolBar) {
                 Alchemy.toolBar.refreshColorButton();
             }
+            rememberColours();
         } catch (IllegalArgumentException ex) {
             // Ignore the color out of range exception caused by out of bounds slider settings
         }
@@ -1034,6 +1037,26 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     public void setBackgroundColor(Color color) {
         this.bgColor = new Color(color.getRed(), color.getGreen(), color.getBlue());
         redraw(true);
+        rememberColours();
+    }
+
+    /** Kinseam: save the drawing colour, its transparency and the background as soon as they
+     *  change, so Kinseam opens with them next time (even if it was not closed normally) */
+    private void rememberColours() {
+        if (AlcPreferences.prefs == null || currentColorSet == null) {
+            return;
+        }
+        try {
+            AlcPreferences.prefs.putInt("Color", getColor().getRGB());
+            AlcPreferences.prefs.putInt("Alpha", alpha);
+            if (bgColor != null) {
+                AlcPreferences.prefs.putInt("Background Color", bgColor.getRGB());
+            }
+            if (Alchemy.window != null) {
+                AlcWindowMemory.flushSoon();
+            }
+        } catch (Exception ex) {
+        }
     }
 
     /** Get the current alpha value
