@@ -551,6 +551,14 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     /** Set the pen location - set internally by mouse events */
     private void setPenLocation(MouseEvent event) {
+        // Kinseam: after the tablet pen was used, the mouse still moves the pen location
+        // (otherwise brushes that follow the pen, like Mic Shapes, stop at the last pen point)
+        if (penType != PEN_CURSOR && (Math.abs(penLocation.x - event.getX()) > 12 || Math.abs(penLocation.y - event.getY()) > 12)) {
+            // the tablet pen isn't where the mouse is: it's the mouse drawing now
+            // (the tablet switches back the moment the pen comes near it again)
+            penType = PEN_CURSOR;
+            penPressure = 0;
+        }
         if (penType == PEN_CURSOR) {
             penLocation.x = event.getX();
             penLocation.y = event.getY();
@@ -2086,6 +2094,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
 
     public void mousePressed(MouseEvent event) {
         AlcAutoDraw.get().observe(event);
+        setPenLocation(event);
         penDown = true;
         if (DEBUG_PEN) {
             System.out.println("[pen] press mouse=" + event.getX() + "," + event.getY() + " pen=" + penLocation.x + "," + penLocation.y
@@ -2270,7 +2279,10 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     }
 
     public void penLevelEvent(PLevelEvent ev) {
-        //setPenType();
+        // Kinseam: the mouse took over (see setPenLocation) and now the tablet pen is back
+        if (penType == PEN_CURSOR && pm != null && pm.pen.getKind().getType() != PKind.Type.CURSOR) {
+            setPenType();
+        }
         // Register the pen pressure, tilt and location 
         // Do this only if this is an actual pen
         // Otherwise register pen location using the mouse

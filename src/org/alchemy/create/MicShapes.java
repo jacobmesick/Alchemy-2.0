@@ -101,6 +101,48 @@ public class MicShapes extends AlcModule implements AlcConstants {
                     }
                 });
         subToolBarSection.add(volumeSlider);
+
+        // Kinseam: Smooth and Punch
+        final AlcSubSlider smoothSlider = new AlcSubSlider("Smooth", 0, 100, smooth);
+        smoothSlider.setToolTipText("How smoothly the line follows the sound: 0 = every jitter, 100 = slow, flowing changes");
+        smoothSlider.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                smooth = smoothSlider.getValue();
+            }
+        });
+        subToolBarSection.add(smoothSlider);
+
+        final AlcSubSlider punchSlider = new AlcSubSlider("Punch", 0, 100, punch);
+        punchSlider.setToolTipText("How hard each kick hits the line: a sudden fat bulge (or kick sideways in shake mode)");
+        punchSlider.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                punch = punchSlider.getValue();
+            }
+        });
+        subToolBarSection.add(punchSlider);
+    }
+
+    /** Kinseam: 0..100, how smoothly the line follows the sound */
+    private int smooth = 30;
+    /** Kinseam: 0..100, how hard kicks hit the line */
+    private int punch = 40;
+    private float smoothLevel, smoothShake;
+    private int side = 1, lastKick;
+
+    /** A flash on each kick, 1 falling to 0 in about a third of a second */
+    private float kickPulse() {
+        long ms = audio.msSinceBeat();
+        return ms > 1000 ? 0f : (float) Math.exp(-ms / 110.0);
+    }
+
+    /** The loudness smoothed by Smooth, plus Punch on the kicks, as a width in px */
+    private float level() {
+        float raw = audio.getLevel() * 40;
+        float k = 1f - smooth / 105f;
+        smoothLevel += (raw - smoothLevel) * k;
+        return smoothLevel + punch / 100f * 60f * kickPulse();
     }
 
     @Override
@@ -132,7 +174,14 @@ public class MicShapes extends AlcModule implements AlcConstants {
                 // the newest sample of the waveform pushes the line sideways
                 wave = audio.getWaveform(wave);
                 float sample = wave.length > 0 ? wave[wave.length - 1] : 0;
-                double thisLevel = sample * 30 * (0.3 + audio.getLevel()) + micLevel * 0.2;
+                float raw = sample * 30 * (0.3f + audio.getLevel());
+                smoothShake += (raw - smoothShake) * (1f - smooth / 105f);
+                int k = audio.getKickCount();
+                if (k != lastKick) {
+                    lastKick = k;
+                    side = -side;   // each kick throws the line to the other side
+                }
+                double thisLevel = smoothShake + micLevel * 0.2 + side * punch / 100f * 40f * kickPulse();
 
                 Point2D.Float pt = AlcShape.rightAngle(p, lastPt, thisLevel * volume);
                 currentShape.curveTo(pt);
@@ -169,6 +218,6 @@ public class MicShapes extends AlcModule implements AlcConstants {
 
     /** Loudness of the shared Audio input as a line width (about 0-40 px at full volume) */
     private float getMicLevel() {
-        return audio.getLevel() * 40;
+        return level();
     }
 }
