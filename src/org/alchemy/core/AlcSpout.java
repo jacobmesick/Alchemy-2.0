@@ -60,7 +60,7 @@ public final class AlcSpout {
 
     private AlcSpout() {
         fps = prefs.getInt("fps", 30);
-        transparent = prefs.getBoolean("transparent", false);
+        transparent = prefs.getBoolean("transparent", true);   // Kinseam: send only the drawing unless told otherwise (as Alchemy 2.0 did)
         hd = prefs.getBoolean("hd", false);
         premultiply = prefs.getBoolean("premultiply", true);
         Runtime.getRuntime().addShutdownHook(new Thread() {
@@ -157,6 +157,10 @@ public final class AlcSpout {
     public void setTransparent(boolean on) {
         transparent = on;
         prefs.putBoolean("transparent", on);
+        try {
+            prefs.flush();
+        } catch (Exception e) {
+        }
         committed = null;
         committedCount = -1;
         layerModeChanged();
