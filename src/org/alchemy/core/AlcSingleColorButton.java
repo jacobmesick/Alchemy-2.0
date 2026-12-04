@@ -156,7 +156,7 @@ class AlcSingleColorButton extends JComponent implements MouseListener, AlcPopup
         if(e.getButton() == MouseEvent.BUTTON1){
             if (lClickMenu.clickOk) {
                 lClickMenu.clickOk = false;
-                lClickMenu.show(e.getComponent(), 0, 55);
+                showMenu(lClickMenu, e.getComponent());
             } else {
                 refresh();
             }
@@ -164,7 +164,7 @@ class AlcSingleColorButton extends JComponent implements MouseListener, AlcPopup
             Alchemy.toolBar.refreshRClickPicker();
             if (rClickMenu.clickOk) {
                 rClickMenu.clickOk = false;
-                rClickMenu.show(e.getComponent(), 0, 55);
+                showMenu(rClickMenu, e.getComponent());
             } else {
                 refresh();
             }
@@ -172,6 +172,29 @@ class AlcSingleColorButton extends JComponent implements MouseListener, AlcPopup
     }
 
     public void mouseReleased(MouseEvent e) {
+    }
+
+    /**
+     * Kinseam: open the menu below the button, or above it when the button sits low on the
+     * screen (the colour bar along the bottom). Otherwise Java slides the menu up over the
+     * button, the pen or mouse lifts onto the colour picker, and the menu closes at once.
+     */
+    private void showMenu(AlcPopupMenu menu, Component c) {
+        Dimension size = menu.getPreferredSize();
+        int y = 55;
+        try {
+            java.awt.Point on = c.getLocationOnScreen();
+            java.awt.GraphicsConfiguration gc = c.getGraphicsConfiguration();
+            java.awt.Rectangle screen = gc.getBounds();
+            java.awt.Insets in = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(gc);
+            int bottom = screen.y + screen.height - in.bottom;
+            if (on.y + 55 + size.height > bottom) {
+                y = -size.height - 4;
+            }
+        } catch (Exception ex) {
+            // not on screen yet: below
+        }
+        menu.show(c, 0, y);
     }
 
     public void mouseEntered(MouseEvent e) {
