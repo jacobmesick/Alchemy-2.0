@@ -69,9 +69,17 @@ public final class AlcMusic {
         lastKick = audio.getKickCount();
     }
 
+    /** For brushes that move their own strokes (Spin Shapes): music settings only, no swell or ripple loop */
+    private boolean ownMotion;
+
+    public AlcMusic ownMotion() {
+        ownMotion = true;
+        return this;
+    }
+
     /** Start the loop that keeps this brush's finished strokes moving with the music */
     private void startLive() {
-        if (timer != null) {
+        if (timer != null || ownMotion) {
             return;
         }
         AlcLive.get().addListener(new AlcLive.Listener() {

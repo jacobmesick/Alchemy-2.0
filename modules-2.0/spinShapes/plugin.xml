@@ -1,0 +1,24 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+
+<plugin id="org.alchemy.create.spinShapes" version="1.0.0">
+
+    <requires>
+        <import plugin-id="org.alchemy.core"/>
+    </requires>
+
+    <runtime>
+        <library id="spinShapes" path="/" type="code">
+            <export prefix="*" />
+        </library>
+        <library type="resources" path="data/" id="data" />
+    </runtime>
+
+    <extension plugin-id="org.alchemy.core" point-id="Create" id="spinShapesCreate">
+        <parameter id="class" value="org.alchemy.create.SpinShapes"/>
+        <parameter id="name" value="Spin Shapes"/>
+        <parameter id="description" value="Strokes that take a colour from a gradient when you lift the pen, then spin around a pivot with the music" />
+        <parameter id="icon" value="icon.png" />
+    </extension>
+
+</plugin>
