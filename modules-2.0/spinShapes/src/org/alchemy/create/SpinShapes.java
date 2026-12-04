@@ -133,10 +133,16 @@ public class SpinShapes extends AlcModule implements AlcConstants {
     // ------------------------------------------------------------ the pivot marker (on screen only, never in Spout)
 
     private AlcShape pivotMark;
+    private boolean pivotHidden = java.util.prefs.Preferences.userRoot().node("org/alchemy/spinshapes").getBoolean("hidePivot", false);
 
     private void showPivot() {
+        showPivot(false);
+    }
+
+    /** force: show it even when hidden (a quick flash after placing it) */
+    private void showPivot(boolean force) {
         hidePivot();
-        if (ownCentre || canvas == null) {
+        if (ownCentre || (pivotHidden && !force) || canvas == null) {
             return;
         }
         Point p = pivot();
@@ -169,7 +175,20 @@ public class SpinShapes extends AlcModule implements AlcConstants {
         if (pivotButton != null) {
             pivotButton.setText(p == null ? "Set Pivot" : "Set Pivot (" + p.x + ", " + p.y + ")");
         }
-        showPivot();
+        if (pivotHidden) {
+            // hidden: flash it for a moment so you can see where it landed
+            showPivot(true);
+            Timer t = new Timer(1200, new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    showPivot();
+                }
+            });
+            t.setRepeats(false);
+            t.start();
+        } else {
+            showPivot();
+        }
     }
 
     @Override
@@ -814,6 +833,19 @@ public class SpinShapes extends AlcModule implements AlcConstants {
             }
         });
         subToolBarSection.add(centreButton);
+
+        final AlcSubToggleButton hideButton = new AlcSubToggleButton("Hide Pivot", null);
+        hideButton.setSelected(pivotHidden);
+        hideButton.setToolTipText("Hide the gold pivot cross (when you set a new pivot it flashes for a moment so you can see where it landed)");
+        hideButton.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                pivotHidden = hideButton.isSelected();
+                java.util.prefs.Preferences.userRoot().node("org/alchemy/spinshapes").putBoolean("hidePivot", pivotHidden);
+                showPivot();
+            }
+        });
+        subToolBarSection.add(hideButton);
 
         final AlcSubToggleButton ownButton = new AlcSubToggleButton("Own Centre", null);
         ownButton.setToolTipText("On: each stroke spins around its own centre instead of the pivot");
