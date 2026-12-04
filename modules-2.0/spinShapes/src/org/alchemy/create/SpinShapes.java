@@ -302,36 +302,43 @@ public class SpinShapes extends AlcModule implements AlcConstants {
         return ((d % 8) + 8) % 8;
     }
 
-    /** The hand line as straight runs at 0/45/90 degrees: a run turns when the hand strays more than snap */
+    /**
+     * The hand line as straight runs at 0/45/90 degrees. A run turns when the hand strays more
+     * than snap to the side, or doubles back (like the arms of an E) by more than a third of it.
+     */
     private static List<float[]> octilinear(List<float[]> pts, float snap) {
         List<float[]> out = new ArrayList<float[]>();
         float[] anchor = pts.get(0);
         out.add(anchor);
         int dir = -1;
-        float minRun = Math.max(4, snap * 0.5f);
+        double far = 0;                                   // furthest the hand got along this run
+        float minRun = Math.max(3, snap * 0.3f);
+        float back = Math.max(4, snap / 3f);
         for (int i = 1; i < pts.size(); i++) {
             float[] p = pts.get(i);
             double vx = p[0] - anchor[0], vy = p[1] - anchor[1];
-            double len = Math.hypot(vx, vy);
-            if (len < minRun) {
-                continue;
-            }
             if (dir < 0) {
-                dir = dirOf(vx, vy);
+                if (Math.hypot(vx, vy) >= minRun) {
+                    dir = dirOf(vx, vy);
+                    far = 0;
+                }
                 continue;
             }
             double along = vx * DIRS[dir][0] + vy * DIRS[dir][1];
             double side = Math.abs(vx * DIRS[dir][1] - vy * DIRS[dir][0]);
-            if (side > snap || along < -snap * 0.5) {
-                // end this run where the hand left it, start a new one toward the hand
-                along = Math.max(0, along);
-                float[] c = new float[]{(float) (anchor[0] + DIRS[dir][0] * along), (float) (anchor[1] + DIRS[dir][1] * along)};
-                if (along > 0.5) {
+            far = Math.max(far, along);
+            boolean strayed = side > snap;
+            boolean doubledBack = along < far - back;
+            if (strayed || doubledBack) {
+                // end this run at the furthest point reached, then head toward the hand
+                float[] c = new float[]{(float) (anchor[0] + DIRS[dir][0] * far), (float) (anchor[1] + DIRS[dir][1] * far)};
+                if (far > 0.5) {
                     out.add(c);
                     anchor = c;
                 }
-                int nd = dirOf(p[0] - anchor[0], p[1] - anchor[1]);
-                dir = nd;
+                double nx = p[0] - anchor[0], ny = p[1] - anchor[1];
+                dir = Math.hypot(nx, ny) < 0.5 ? (dir + 4) % 8 : dirOf(nx, ny);
+                far = Math.max(0, nx * DIRS[dir][0] + ny * DIRS[dir][1]);
             }
         }
         float[] p = pts.get(pts.size() - 1);
