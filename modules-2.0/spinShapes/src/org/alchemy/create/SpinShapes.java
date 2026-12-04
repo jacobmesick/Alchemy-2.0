@@ -266,11 +266,15 @@ public class SpinShapes extends AlcModule implements AlcConstants {
             }
         }
         // the music: React blends from a steady spin (0) to one driven by the music (100)
+        // The music: React blends from a steady spin (0) to one the music drives (100).
+        // e = how hard the music hits right now: the listened band, or a hit's flash, whichever is bigger.
+        // Quiet: the strokes almost stop. Each hit: a burst up to ~5x the speed, a bright flash
+        // and a thicker outline.
         float r = music.amount();
-        float drive = music.drive();
-        double speedFactor = 1 + r * ((0.15 + 2.4 * drive) - 1);
-        float light = lightness + r * drive * 60f;
-        float width = thickness * (1 + r * drive * 2f);
+        float e = Math.max(music.drive(), music.kickPulse());
+        double speedFactor = 1 + r * ((0.05 + 5.0 * e) - 1);
+        float light = Math.min(100f, lightness + r * e * 100f);
+        float width = thickness * (1 + r * e * 3f) + r * e * 6f;
         for (Spinner s : spinners) {
             s.angle += s.speed * dt * speedFactor;
             AffineTransform t = AffineTransform.getRotateInstance(Math.toRadians(s.angle), s.px, s.py);
