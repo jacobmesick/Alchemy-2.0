@@ -40,6 +40,7 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
     private final JLabel status = new JLabel(" ");
     private final AlcAudioClock clock = AlcAudioClock.get();
     private final JLabel tempoLabel = dim("Tempo");
+    private final JLabel oscStatus = dim(" ");
     private final JToggleButton lockBox = new JToggleButton("Lock");
     private final JComboBox inputBox = new JComboBox();
     private boolean filling;
@@ -158,6 +159,36 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
             tempo.add(b);
         }
         input.add(full(tempo));
+        // tempo from OSC (Resolume's OSC output)
+        input.add(gap(6));
+        JPanel oscRow = new JPanel(new BorderLayout(6, 0));
+        oscRow.setOpaque(false);
+        final AlcOscSync osc = AlcOscSync.get();
+        final JCheckBox oscBox = new JCheckBox("Tempo from OSC, port", osc.isEnabled());
+        oscBox.setFont(FONT_SMALL);
+        oscBox.setOpaque(false);
+        oscBox.setForeground(AlcTheme.text());
+        oscBox.setToolTipText("Follow the BPM and Resync that Resolume (or another app) sends over OSC");
+        final JSpinner portBox = new JSpinner(new SpinnerNumberModel(osc.getPort(), 1024, 65535, 1));
+        portBox.setFont(FONT_SMALL);
+        portBox.setEditor(new JSpinner.NumberEditor(portBox, "#"));
+        portBox.setToolTipText("The port Resolume sends OSC to (Preferences > OSC > Output)");
+        oscBox.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                osc.setEnabled(oscBox.isSelected());
+            }
+        });
+        portBox.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                osc.setPort((Integer) portBox.getValue());
+            }
+        });
+        oscRow.add(oscBox, BorderLayout.CENTER);
+        oscRow.add(portBox, BorderLayout.EAST);
+        input.add(full(oscRow));
+        input.add(left(oscStatus));
         col.add(input);
         col.add(line());
 
@@ -488,7 +519,10 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
     private void tick() {
         float bpm = audio.getBpm();
         boolean on = audio.isRunning();
-        tempoLabel.setText(String.format("Tempo %.0f BPM%s  \u00B7  beat %d", clock.getBpm(), clock.isLocked() ? " (locked)" : "", clock.beatOfBar()));
+        boolean fromOsc = AlcOscSync.get().getBpm() > 0;
+        tempoLabel.setText(String.format("Tempo %.1f BPM%s  \u00B7  beat %d", clock.getBpm(),
+                fromOsc ? " (OSC)" : clock.isLocked() ? " (locked)" : "", clock.beatOfBar()));
+        oscStatus.setText(AlcOscSync.get().isEnabled() ? AlcOscSync.get().getStatus() : " ");
         status.setText(audio.getStatus() + (bpm > 0 ? String.format("  \u00B7  %.0f BPM", bpm) : ""));
         status.setForeground(on && audio.msSinceBeat() < 120 ? AlcTheme.accent() : AlcTheme.textDim());
         int[] hits = {0, audio.getKickCount(), audio.getSnareCount(), audio.getHatCount(), 0};

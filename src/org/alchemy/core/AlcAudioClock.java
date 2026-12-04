@@ -50,8 +50,12 @@ public final class AlcAudioClock {
 
     // ------------------------------------------------------------------ tempo
 
-    /** The BPM the clock runs at: locked or tapped, else detected, else 120 */
+    /** The BPM the clock runs at: from OSC if it is coming in, else locked or tapped, else detected, else 120 */
     public float getBpm() {
+        float osc = AlcOscSync.get().getBpm();
+        if (osc > 0) {
+            return osc;   // Resolume (or another app) is sending the tempo over OSC
+        }
         if (locked) {
             return lockedBpm;
         }
