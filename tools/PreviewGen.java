@@ -199,7 +199,7 @@ public class PreviewGen {
             if (m == null) continue;
             String name = m.getClass().getSimpleName();
             if (only != null && !java.util.Arrays.asList(only.split(" ")).contains(name)) continue;
-            if (name.equals("MicShapes") || name.equals("PitchShapes")) {
+            if (name.equals("MicShapes")) {
                 System.out.println(name + ": needs a microphone - keeps its icon");
                 continue;
             }

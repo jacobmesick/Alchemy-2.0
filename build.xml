@@ -146,7 +146,7 @@
                
                
         <!-- CREATES -->
-        <for list="shapes,typeShapes,inverseShapes,micShapes,medianShapes,speedShapes,xShapes,traceShapes,detachShapes,scrawlShapes,pullShapes,pressureShapes,splatterShapes,ribbonShapes,pitchShapes,evolveShapes" param="create">
+        <for list="shapes,typeShapes,micShapes,speedShapes,xShapes,detachShapes,scrawlShapes,pressureShapes,splatterShapes,ribbonShapes,evolveShapes" param="create">
             <sequential>
                 <copy todir="${build.dir}/modules/@{create}/org/alchemy/create">
                     <!-- Include all files that begin with the module name -->
@@ -199,7 +199,6 @@
             <fileset dir="${build.dir}/modules">
                 <include name="**/*.zip"/>
                 <exclude name="**/*shapeSwap*"/>
-                <exclude name="**/*pitchShapes*"/>
             </fileset>
         </copy>
         
