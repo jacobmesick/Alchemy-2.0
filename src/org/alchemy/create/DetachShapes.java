@@ -30,6 +30,9 @@ import org.alchemy.core.*;
  */
 public class DetachShapes extends AlcModule {
 
+    /** Kinseam: Music and React */
+    private final AlcMusic music = new AlcMusic();
+
     private double x = 100;
     private double y = 100;
     private double angle1 = 0;
@@ -72,6 +75,7 @@ public class DetachShapes extends AlcModule {
                     }
                 });
         subToolBarSection.add(distanceSlider);
+        music.addTo(subToolBarSection);
 
     }
 
@@ -99,8 +103,9 @@ public class DetachShapes extends AlcModule {
         double dx = p.x - x;
         double dy = p.y - y;
         angle1 = Math.atan2(dy, dx);
-        x = p.x - (Math.cos(angle1) * distance);
-        y = p.y - (Math.sin(angle1) * distance);
+        double dist = distance * music.swell();
+        x = p.x - (Math.cos(angle1) * dist);
+        y = p.y - (Math.sin(angle1) * dist);
 
         Point newPt = new Point((int) x, (int) y);
 

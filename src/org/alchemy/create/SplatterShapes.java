@@ -38,6 +38,9 @@ import org.alchemy.core.*;
  */
 public class SplatterShapes extends AlcModule {
 
+    /** Kinseam: Music and React */
+    private final AlcMusic music = new AlcMusic();
+
     private Point2D.Float start;
     private Point2D.Float end;
     private float newSizeInfluence,  midPointPush,  maxLineWidth,  size;
@@ -101,6 +104,7 @@ public class SplatterShapes extends AlcModule {
                     }
                 });
         subToolBarSection.add(dripSpinner);
+        music.addTo(subToolBarSection);
     }
 
 
@@ -172,7 +176,11 @@ public class SplatterShapes extends AlcModule {
         float newSize = maxLineWidth / distance;
         size = (newSizeInfluence * newSize) + ((1F - newSizeInfluence) * size);
 
-        splat(start, end, mid, size);
+        splat(start, end, mid, size * music.swell());
+        if (music.kick()) {
+            // a kick throws an extra, bigger splat
+            splat(start, end, mid, size * (1.5f + music.amount()));
+        }
 
         canvas.redraw();
 

@@ -30,6 +30,9 @@ import org.alchemy.core.*;
  */
 public class PressureShapes extends AlcModule {
 
+    /** Kinseam: Music and React */
+    private final AlcMusic music = new AlcMusic();
+
     private AlcToolBarSubSection subToolBarSection;
     private int pressureAmount;
     private int startPressure = 25;
@@ -70,6 +73,7 @@ public class PressureShapes extends AlcModule {
                 });
 
         subToolBarSection.add(pressureSpinner);
+        music.addTo(subToolBarSection);
     }
 
     @Override
@@ -85,7 +89,7 @@ public class PressureShapes extends AlcModule {
         AlcShape currentShape = canvas.getCurrentCreateShape();
         if (currentShape != null) {
             Point2D.Float p = canvas.getPenLocation();
-            currentShape.spineTo(p, getPressure());
+            currentShape.spineTo(p, getPressure() * music.swell());
             canvas.redraw();
         }
     }

@@ -21,6 +21,9 @@ import org.alchemy.core.*;
 
 public class FlowField extends AlcModule {
 
+    /** Kinseam: Music and React */
+    private final AlcMusic music = new AlcMusic();
+
     private int density = 6;      // particles per dab
     private int length = 60;      // steps per particle
     private int scale = 25;       // field zoom (bigger = smoother, larger swirls)
@@ -97,6 +100,7 @@ public class FlowField extends AlcModule {
             }
         });
         subToolBarSection.add(newFieldButton);
+        music.addTo(subToolBarSection);
     }
 
     private void dab(Point2D.Float p) {
@@ -104,6 +108,9 @@ public class FlowField extends AlcModule {
         float step = 2f;
         float w = canvas.getWidth(), h = canvas.getHeight();
 
+        float sw = music.swell();
+        float turb = turbulence * (1f + music.amount() * music.level() * 1.5f);
+        int len = Math.round(length * sw);
         for (int i = 0; i < density; i++) {
             double a0 = math.random((float) (Math.PI * 2));
             float r = spread > 0 ? math.random(spread) : 0;
@@ -113,8 +120,8 @@ public class FlowField extends AlcModule {
             AlcShape shape = new AlcShape(new Point2D.Float(x, y));
             shape.setStyle(STYLE_STROKE);
             int added = 0;
-            for (int s = 0; s < length; s++) {
-                float angle = math.noise(x * ns, y * ns, z) * (float) (Math.PI * 2) * turbulence;
+            for (int s = 0; s < len; s++) {
+                float angle = math.noise(x * ns, y * ns, z) * (float) (Math.PI * 2) * turb;
                 x += Math.cos(angle) * step;
                 y += Math.sin(angle) * step;
                 if (x < -50 || y < -50 || x > w + 50 || y > h + 50) {

@@ -30,6 +30,9 @@ import org.alchemy.core.*;
  */
 public class ScrawlShapes extends AlcModule {
 
+    /** Kinseam: Music and React */
+    private final AlcMusic music = new AlcMusic();
+
     private Point oldP;
     private int count = 0;
     private int flow = 10;
@@ -94,6 +97,7 @@ public class ScrawlShapes extends AlcModule {
                     }
                 });
         subToolBarSection.add(noiseSlider);
+        music.addTo(subToolBarSection);
     }
 
     private void scrawl(Point p1, Point p2, int steps, float noise) {
@@ -138,7 +142,7 @@ public class ScrawlShapes extends AlcModule {
         if (count % flow == 0) {
             Point p = e.getPoint();
 
-            scrawl(oldP, p, detail, noise);
+            scrawl(oldP, p, detail, noise * music.swell());
             oldP = p;
             canvas.redraw();
         }

@@ -26,6 +26,9 @@ import org.alchemy.core.*;
 
 public class MidiBrush extends AlcModule {
 
+    /** Kinseam: Music and React */
+    private final AlcMusic music = new AlcMusic();
+
     // Parameter indexes
     private static final int SIZE = 0, JITTER = 1, HUE = 2, OPACITY = 3, SYMMETRY = 4;
     private static final String[] NAMES = {"Size", "Jitter", "Hue", "Opacity", "Symmetry"};
@@ -113,6 +116,7 @@ public class MidiBrush extends AlcModule {
 
         statusLabel = new AlcSubLabel("MIDI: -");
         subToolBarSection.add(statusLabel);
+        music.addTo(subToolBarSection);
     }
 
     // ---------------------------------------------------------------- MIDI
@@ -257,7 +261,7 @@ public class MidiBrush extends AlcModule {
 
     @Override
     public void mouseDragged(MouseEvent e) {
-        float j = value[JITTER];
+        float j = value[JITTER] + music.amount() * 30f * (music.level() + music.kickPulse());
         Point2D.Float p = new Point2D.Float(
                 e.getX() + (j > 0 ? math.random(-j, j) : 0),
                 e.getY() + (j > 0 ? math.random(-j, j) : 0));

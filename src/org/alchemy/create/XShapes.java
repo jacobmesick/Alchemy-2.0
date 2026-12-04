@@ -32,6 +32,9 @@ import javax.swing.event.ChangeListener;
  */
 public class XShapes extends AlcModule implements AlcConstants {
 
+    /** Kinseam: Music and React */
+    private final AlcMusic music = new AlcMusic();
+
     private Point oldP;
     private int multiplier = 25;
     private AlcToolBarSubSection subToolBarSection;
@@ -85,6 +88,7 @@ public class XShapes extends AlcModule implements AlcConstants {
                     }
                 });
         subToolBarSection.add(speedSlider);
+        music.addTo(subToolBarSection);
     }
 
     @Override
@@ -113,7 +117,7 @@ public class XShapes extends AlcModule implements AlcConstants {
             double speed = getAverageCursorSpeed(p, oldP);
             double points = canvas.getCurrentCreateShape().getTotalPoints() * 0.01;
             //System.out.println(points);
-            Point pt = getAngle(p, oldP, points + speed / 2);
+            Point pt = getAngle(p, oldP, (points + speed / 2) * music.swell());
 //            if (freeform) {
 //                canvas.getCurrentCreateShape().addCurvePoint(pt);
 //            } else {

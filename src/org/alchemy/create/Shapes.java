@@ -34,6 +34,9 @@ import java.awt.geom.Line2D;
  */
 public class Shapes extends AlcModule implements AlcConstants {
 
+    /** Kinseam: Music and React */
+    private final AlcMusic music = new AlcMusic();
+
     private boolean straightShapes = false;
     private boolean firstClick = true;
     private boolean outlineMode = false;
@@ -106,7 +109,7 @@ public class Shapes extends AlcModule implements AlcConstants {
                     }
                 });
         subToolBarSection.add(outlineButton);
-
+        music.addTo(subToolBarSection);
     }
 
     @Override
@@ -168,7 +171,9 @@ public class Shapes extends AlcModule implements AlcConstants {
             Point p = e.getPoint();
             // Need to test if it is null incase the shape has been auto-cleared
             if (canvas.hasCreateShapes()) {
-                canvas.getCurrentCreateShape().curveTo(p);
+                AlcShape cur = canvas.getCurrentCreateShape();
+                java.awt.geom.Point2D.Float last = cur.getLastPoint();
+                cur.curveTo(last == null ? new java.awt.geom.Point2D.Float(p.x, p.y) : music.nudge(p.x, p.y, last.x, last.y));
                 canvas.redraw();
             }
         } else {

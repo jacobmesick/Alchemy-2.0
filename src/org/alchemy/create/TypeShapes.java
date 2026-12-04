@@ -38,6 +38,9 @@ import javax.swing.event.ChangeListener;
  */
 public class TypeShapes extends AlcModule implements AlcConstants {
 
+    /** Kinseam: Music and React */
+    private final AlcMusic music = new AlcMusic();
+
     // SHAPE GENERATION
     private String fonts[];
     private FontRenderContext fontRenderContext;
@@ -177,6 +180,7 @@ public class TypeShapes extends AlcModule implements AlcConstants {
                     }
                 });
         subToolBarSection.add(keyboardButton);
+        music.addTo(subToolBarSection);
 
 //        // Remove Button
 //        AlcSubButton removeButton = new AlcSubButton("Remove", AlcUtil.getUrlPath("remove.png", getClassLoader()));
@@ -484,8 +488,8 @@ public class TypeShapes extends AlcModule implements AlcConstants {
         // Kinseam: a letter every few pixels (spaced by its size), so slow drawing stamps too
         float speed = getCursorSpeed(p, oldP);
         sinceLetter += (float) p.distance(oldP);
-        int fontSize = letterSize(speed);
-        if (sinceLetter >= Math.max(6, fontSize * 0.45f)) {
+        int fontSize = Math.round(letterSize(speed) * music.swell());
+        if (music.kick() || sinceLetter >= Math.max(6, fontSize * 0.45f)) {
             sinceLetter = 0;
             makeMouseShape(p, fontSize);
         }

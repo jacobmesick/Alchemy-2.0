@@ -40,6 +40,10 @@ import org.alchemy.core.*;
  */
 public class RibbonShapes extends AlcModule implements AlcConstants {
 
+    /** Kinseam: Music and React */
+    private final AlcMusic music = new AlcMusic();
+    private float lastRX, lastRY;
+
     private int ribbonAmount = 1;
     private int ribbonParticleAmount = 20;
     private float randomness = 0.2F;
@@ -162,6 +166,7 @@ public class RibbonShapes extends AlcModule implements AlcConstants {
                     }
                 });
         subToolBarSection.add(gravitySlider);
+        music.addTo(subToolBarSection);
 
         // Drag Slider
 //        float initialDrag = AlcMath.map(dragFlare, 0.001f, 0.05f, 1, 100);
@@ -208,7 +213,10 @@ public class RibbonShapes extends AlcModule implements AlcConstants {
             time = System.currentTimeMillis();
 
         } else {
-            ribbonManager.update(e.getX(), e.getY());
+            Point2D.Float q = music.nudge(e.getX(), e.getY(), lastRX, lastRY);
+            lastRX = e.getX();
+            lastRY = e.getY();
+            ribbonManager.update((int) q.x, (int) q.y);
         }
     }
 
