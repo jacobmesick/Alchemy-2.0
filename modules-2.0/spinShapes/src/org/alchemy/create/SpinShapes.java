@@ -15,7 +15,9 @@ import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
+import java.awt.BasicStroke;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
 import java.awt.geom.GeneralPath;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
@@ -54,6 +56,8 @@ public class SpinShapes extends AlcModule implements AlcConstants {
     private int straighten = 0;                  // 0 = as drawn .. 100 = straight runs at 0/45/90 degrees
     private int corner = 24;                     // how far the hand strays before a straight run turns
     private final List<float[]> raw = new ArrayList<float[]>();
+    private boolean cut = false;                 // new strokes cut holes in the earlier ones
+    private boolean cutOutline = true;           // show a cutter's outline
     private boolean settingPivot = false;
     private Point pivot;                         // null = centre of the canvas
 
@@ -65,6 +69,11 @@ public class SpinShapes extends AlcModule implements AlcConstants {
         final List<AlcShape> lines = new ArrayList<AlcShape>();
         final List<GeneralPath> lineBase = new ArrayList<GeneralPath>();
         final Color colour;
+        /** a cutter: invisible itself, it cuts holes in the strokes drawn before it */
+        boolean cutter;
+        int style;
+        float strokeW;
+        final List<GeneralPath> cur = new ArrayList<GeneralPath>();
         float px, py;
         /** the stroke's own centre and ripple seed, for the music's swell and ripple */
         float cx, cy, seed;
@@ -172,13 +181,20 @@ public class SpinShapes extends AlcModule implements AlcConstants {
             speed = -speed;
         }
         Spinner s = new Spinner(c, speed);
+        s.cutter = cut;
         Rectangle box = null;
         for (AlcShape sh : made) {
             if (sh.getPath() == null) {
                 continue;
             }
             sh.setColor(c);
+            s.style = sh.getStyle();
+            s.strokeW = Math.max(1f, sh.getLineWidth());
+            if (s.cutter) {
+                sh.setAlpha(0);   // the cutter itself is a hole, not paint
+            }
             s.fills.add(sh);
+            s.cur.add(sh.getPath());
             s.fillBase.add(new GeneralPath(sh.getPath()));
             Rectangle b = sh.getPath().getBounds();
             box = box == null ? b : box.union(b);
@@ -432,23 +448,149 @@ public class SpinShapes extends AlcModule implements AlcConstants {
         for (Spinner s : spinners) {
             s.angle += s.speed * dt * speedFactor;
             AffineTransform t = AffineTransform.getRotateInstance(Math.toRadians(s.angle), s.px, s.py);
+            Color oc = outlineColour(s.colour, light);
             for (int i = 0; i < s.fills.size(); i++) {
                 GeneralPath p = music.dance(s.fillBase.get(i), s.cx, s.cy, s.seed);
                 p.transform(t);
-                s.fills.get(i).setPath(p);
-            }
-            Color oc = outlineColour(s.colour, light);
-            for (int i = 0; i < s.lines.size(); i++) {
-                AlcShape line = s.lines.get(i);
-                GeneralPath p = music.dance(s.lineBase.get(i), s.cx, s.cy, s.seed);
-                p.transform(t);
-                line.setPath(p);
-                line.setColor(oc);
-                line.setLineWidth(Math.max(0.5f, width));
-                line.setAlpha(thickness <= 0 ? 0 : canvas.getAlpha());
+                s.cur.set(i, p);
+                AlcShape fill = s.fills.get(i);
+                fill.setPath(p);
+                if (!s.cutter && fill.getStyle() != s.style) {
+                    fill.setStyle(s.style);   // not cut this frame: back to how it was drawn
+                }
+                if (i < s.lines.size()) {
+                    AlcShape line = s.lines.get(i);
+                    line.setPath(new GeneralPath(p));
+                    line.setColor(oc);
+                    line.setLineWidth(Math.max(0.5f, width));
+                    boolean show = thickness > 0 && (!s.cutter || cutOutline);
+                    line.setAlpha(show ? canvas.getAlpha() : 0);
+                }
             }
         }
+        cutHoles();
         canvas.requestRedraw();
+    }
+
+    /** Each cutter cuts its current shape out of every stroke drawn before it, this frame */
+    private void cutHoles() {
+        int n = spinners.size();
+        Area[] cutArea = null;
+        Rectangle[] cutBox = null;
+        for (int ci = 0; ci < n; ci++) {
+            Spinner c = spinners.get(ci);
+            if (!c.cutter) {
+                continue;
+            }
+            if (cutArea == null) {
+                cutArea = new Area[n];
+                cutBox = new Rectangle[n];
+            }
+            Area a = new Area();
+            for (GeneralPath p : c.cur) {
+                a.add(areaOf(p, c.style, c.strokeW));
+            }
+            cutArea[ci] = a;
+            cutBox[ci] = a.getBounds();
+        }
+        if (cutArea == null) {
+            return;
+        }
+        for (int vi = 0; vi < n; vi++) {
+            Spinner v = spinners.get(vi);
+            if (v.cutter) {
+                continue;
+            }
+            for (int i = 0; i < v.cur.size(); i++) {
+                GeneralPath p = v.cur.get(i);
+                Rectangle vb = p.getBounds();
+                if (v.style == STYLE_STROKE) {
+                    vb.grow((int) v.strokeW, (int) v.strokeW);
+                }
+                Area a = null;
+                for (int ci = vi + 1; ci < n; ci++) {
+                    if (cutArea[ci] == null || !cutBox[ci].intersects(vb)) {
+                        continue;
+                    }
+                    if (a == null) {
+                        a = areaOf(p, v.style, v.strokeW);
+                    }
+                    a.subtract(cutArea[ci]);
+                }
+                if (a == null) {
+                    continue;   // no cutter touches it
+                }
+                GeneralPath gp = new GeneralPath(a);
+                AlcShape fill = v.fills.get(i);
+                fill.setPath(gp);
+                fill.setStyle(STYLE_FILL);   // a cut line becomes the filled shape of the line
+                if (i < v.lines.size()) {
+                    v.lines.get(i).setPath(edges(a));
+                }
+            }
+        }
+    }
+
+    private static long key(float x, float y) {
+        return (((long) Math.round(x * 64)) << 32) ^ (Math.round(y * 64) & 0xffffffffL);
+    }
+
+    private static String edgeKey(float x0, float y0, float x1, float y1) {
+        long a = key(x0, y0), b = key(x1, y1);
+        return a < b ? a + ":" + b : b + ":" + a;
+    }
+
+    /**
+     * The outline of a cut shape. Java splits a cut area into pieces that share edges; drawing
+     * every piece's outline would leave stripes across the shape, so edges that two pieces
+     * share are left out and only the real edges are drawn.
+     */
+    private static GeneralPath edges(Area a) {
+        List<float[]> segs = new ArrayList<float[]>();
+        java.util.HashMap<String, Integer> count = new java.util.HashMap<String, Integer>();
+        float[] c = new float[6];
+        float sx = 0, sy = 0, lx = 0, ly = 0;
+        for (java.awt.geom.PathIterator it = a.getPathIterator(null, 0.5); !it.isDone(); it.next()) {
+            int t = it.currentSegment(c);
+            if (t == java.awt.geom.PathIterator.SEG_MOVETO) {
+                sx = lx = c[0];
+                sy = ly = c[1];
+            } else {
+                float x = t == java.awt.geom.PathIterator.SEG_CLOSE ? sx : c[0];
+                float y = t == java.awt.geom.PathIterator.SEG_CLOSE ? sy : c[1];
+                if (x != lx || y != ly) {
+                    segs.add(new float[]{lx, ly, x, y});
+                    String k = edgeKey(lx, ly, x, y);
+                    Integer n = count.get(k);
+                    count.put(k, n == null ? 1 : n + 1);
+                }
+                lx = x;
+                ly = y;
+            }
+        }
+        GeneralPath out = new GeneralPath();
+        float px = Float.NaN, py = Float.NaN;
+        for (float[] sg : segs) {
+            if (count.get(edgeKey(sg[0], sg[1], sg[2], sg[3])) > 1) {
+                px = Float.NaN;
+                continue;
+            }
+            if (sg[0] != px || sg[1] != py) {
+                out.moveTo(sg[0], sg[1]);
+            }
+            out.lineTo(sg[2], sg[3]);
+            px = sg[2];
+            py = sg[3];
+        }
+        return out;
+    }
+
+    /** The area a stroke covers: its inside if filled, the line itself if a line */
+    private static Area areaOf(GeneralPath p, int style, float width) {
+        if (style == STYLE_STROKE) {
+            return new Area(new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND).createStrokedShape(p));
+        }
+        return new Area(p);
     }
 
     // ------------------------------------------------------------ settings
@@ -535,6 +677,27 @@ public class SpinShapes extends AlcModule implements AlcConstants {
             }
         });
         subToolBarSection.add(cornerSlider);
+
+        final AlcSubToggleButton cutButton = new AlcSubToggleButton("Cut", null);
+        cutButton.setToolTipText("On: each new stroke becomes a cutter - when you lift the pen it cuts its shape out of the strokes drawn before it, and the holes spin and dance with it");
+        cutButton.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                cut = cutButton.isSelected();
+            }
+        });
+        subToolBarSection.add(cutButton);
+
+        final AlcSubToggleButton cutLineButton = new AlcSubToggleButton("Cut Outline", null);
+        cutLineButton.setSelected(cutOutline);
+        cutLineButton.setToolTipText("Show the cutters' bright outlines (off: just the holes)");
+        cutLineButton.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                cutOutline = cutLineButton.isSelected();
+            }
+        });
+        subToolBarSection.add(cutLineButton);
 
         final AlcSubSlider minSlider = new AlcSubSlider("Min Spin", 0, 360, minSpin);
         final AlcSubSlider maxSlider = new AlcSubSlider("Max Spin", 0, 720, maxSpin);
