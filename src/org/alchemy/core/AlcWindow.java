@@ -147,6 +147,9 @@ public class AlcWindow extends JFrame implements AlcConstants, WindowStateListen
         layeredPane.setPreferredSize(windowSize);
         // Set the layered pane as the main content pane
         this.setContentPane(layeredPane);
+        // Kinseam: dark around a fixed-size canvas
+        layeredPane.setBackground(new Color(0x0B100E));
+        layeredPane.setOpaque(AlcCanvasSize.fixed() != null);
 
         // Finalize window layout
         this.pack();

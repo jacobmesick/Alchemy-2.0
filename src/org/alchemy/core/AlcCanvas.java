@@ -626,7 +626,9 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             x = Alchemy.toolBar.toolBarWidth;
             windowSize.width -= Alchemy.toolBar.toolBarWidth;
         }
-        this.setBounds(x, 0, windowSize.width, windowSize.height);
+        // Kinseam: Fit Window, or a fixed canvas size in the middle of the window (View > Canvas Size)
+        int[] b = AlcCanvasSize.bounds(x, windowSize.width, windowSize.height);
+        this.setBounds(b[0], b[1], b[2], b[3]);
     }
 
     /** Clear all shapes and then redraws the canvas */

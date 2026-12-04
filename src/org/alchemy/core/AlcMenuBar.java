@@ -292,6 +292,9 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         paletteItem.setup("Colour Palette...");
         viewMenu.add(paletteItem);
 
+        // Kinseam: Fit Window or a fixed canvas size (e.g. 1920 x 1080 to match Resolume)
+        viewMenu.add(AlcCanvasSize.menu());
+
         viewMenu.add(new JSeparator());
 
         // Load Background Image
