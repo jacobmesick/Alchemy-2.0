@@ -19,6 +19,8 @@
  */
 package org.alchemy.core;
 
+import java.awt.Color;
+import java.awt.Font;
 import java.awt.Graphics;
 import javax.swing.Action;
 import javax.swing.BorderFactory;
@@ -69,6 +71,30 @@ class AlcCheckBoxMenuItem extends JCheckBoxMenuItem implements AlcShortcutInterf
 
         // Set the main Icon
         this.setIcon(AlcUtil.getImageIcon(module.getIconUrl()));
+
+        // Kinseam: an Affect that is on is highlighted (gold text, warm background, gold bar)
+        if (moduleType > 0) {
+            addItemListener(new java.awt.event.ItemListener() {
+
+                public void itemStateChanged(java.awt.event.ItemEvent e) {
+                    styleOn();
+                }
+            });
+            styleOn();
+        }
+    }
+
+    private Color offBg;
+
+    private void styleOn() {
+        if (offBg == null) {
+            offBg = getBackground();
+        }
+        boolean on = isSelected();
+        setForeground(on ? AlcTheme.GOLD : AlcTheme.text());
+        setBackground(on ? new Color(0x3A3320) : offBg);
+        setFont(on ? FONT_MEDIUM.deriveFont(Font.BOLD) : FONT_MEDIUM);
+        repaint();
     }
 
     void setup(String title) {
@@ -105,6 +131,10 @@ class AlcCheckBoxMenuItem extends JCheckBoxMenuItem implements AlcShortcutInterf
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
+        if (moduleType > 0 && isSelected()) {
+            g.setColor(AlcTheme.GOLD);
+            g.fillRect(0, 2, 4, getHeight() - 4);
+        }
         if (Alchemy.OS != OS_LINUX && !Alchemy.OS_IS_VISTA) {
             if (!this.getState()) {
                 g.setColor(AlcToolBar.COLOR_UI_BOX);
