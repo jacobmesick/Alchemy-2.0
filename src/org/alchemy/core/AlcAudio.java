@@ -73,6 +73,8 @@ public final class AlcAudio {
     private final List<BeatListener> beatListeners = new CopyOnWriteArrayList<BeatListener>();
     private final List<TransientListener> transientListeners = new CopyOnWriteArrayList<TransientListener>();
     private final AlcAudioSpectrum spectrum = new AlcAudioSpectrum(RATE);
+    /** Kinseam: band ranges, drum sensitivity and gaps, smoothing (the Audio panel) */
+    private static final AlcAudioBands BANDS = AlcAudioBands.get();
     private Thread thread;
     private volatile boolean running;
 
@@ -288,21 +290,19 @@ public final class AlcAudio {
     // ---------------------------------------------------------- Settings
 
     public int getSensitivity() {
-        return sensitivity;
+        return BANDS.bands[AlcAudioBands.KICK].sensitivity;
     }
 
     public void setSensitivity(int v) {
-        sensitivity = clamp(v, 0, 100);
-        prefs.putInt("sensitivity", sensitivity);
+        BANDS.setSensitivity(AlcAudioBands.KICK, v);
     }
 
     public int getBeatGap() {
-        return beatGapMs;
+        return BANDS.bands[AlcAudioBands.KICK].gap;
     }
 
     public void setBeatGap(int ms) {
-        beatGapMs = clamp(ms, 60, 1000);
-        prefs.putInt("beatGap", beatGapMs);
+        BANDS.setGap(AlcAudioBands.KICK, ms);
     }
 
     public int getGain() {
@@ -324,21 +324,20 @@ public final class AlcAudio {
     }
 
     public int getBassHz() {
-        return bassHz;
+        return Math.round(BANDS.bands[AlcAudioBands.BASS].hi);
     }
 
     public void setBassHz(int hz) {
-        bassHz = clamp(hz, 40, 400);
-        prefs.putInt("bassHz", bassHz);
+        AlcAudioBands.Band b = BANDS.bands[AlcAudioBands.BASS];
+        BANDS.setRange(AlcAudioBands.BASS, b.lo, clamp(hz, 40, 400));
     }
 
     public int getSmoothing() {
-        return smoothing;
+        return BANDS.getSmoothing();
     }
 
     public void setSmoothing(int v) {
-        smoothing = clamp(v, 0, 100);
-        prefs.putInt("smoothing", smoothing);
+        BANDS.setSmoothing(v);
     }
 
     private static int clamp(int v, int lo, int hi) {
@@ -490,7 +489,7 @@ public final class AlcAudio {
 
 
     // ---- Analysis state
-    private float lp, hpPrev, hpOut;
+    private float lp, hpPrev, hpOut, bhPrev, bhOut, klp, khPrev, khOut, kickPeak = 0.05f, kickAvg;
     private float peak = 0.05f, bassPeak = 0.05f, highPeak = 0.05f;
     private float bassAvg;
     private final long[] beatTimes = new long[9];
@@ -501,22 +500,37 @@ public final class AlcAudio {
         if (count == 0) {
             return;
         }
-        float lpA = (float) (1 - Math.exp(-2 * Math.PI * bassHz / RATE));
-        float hpA = (float) Math.exp(-2 * Math.PI * 2500 / RATE);   // ~2.5 kHz high-pass
+        AlcAudioBands.Band bb = BANDS.bands[AlcAudioBands.BASS], kb = BANDS.bands[AlcAudioBands.KICK];
+        // Bass and Kick: each a band-pass (high-pass at lo, low-pass at hi); Highs: high-pass at lo
+        float lpA = (float) (1 - Math.exp(-2 * Math.PI * bb.hi / RATE));
+        float bhA = (float) Math.exp(-2 * Math.PI * bb.lo / RATE);
+        float klA = (float) (1 - Math.exp(-2 * Math.PI * kb.hi / RATE));
+        float khA = (float) Math.exp(-2 * Math.PI * kb.lo / RATE);
+        float hpA = (float) Math.exp(-2 * Math.PI * BANDS.bands[AlcAudioBands.HIGHS].lo / RATE);
         float g = gain / 100f;
-        double sum = 0, bsum = 0, hsum = 0;
+        int smoothing = BANDS.getSmoothing();
+        double sum = 0, bsum = 0, hsum = 0, ksum = 0;
         for (int i = 0; i < count; i++) {
             float s = samples[i] * g;
             lp += lpA * (s - lp);
+            bhOut = bhA * (bhOut + lp - bhPrev);
+            bhPrev = lp;
+            klp += klA * (s - klp);
+            khOut = khA * (khOut + klp - khPrev);
+            khPrev = klp;
             hpOut = hpA * (hpOut + s - hpPrev);
             hpPrev = s;
             sum += s * s;
-            bsum += lp * lp;
+            bsum += bhOut * bhOut;
+            ksum += khOut * khOut;
             hsum += hpOut * hpOut;
         }
         float rms = (float) Math.sqrt(sum / count);
         float brms = (float) Math.sqrt(bsum / count);
         float hrms = (float) Math.sqrt(hsum / count);
+        float krms = (float) Math.sqrt(ksum / count);
+        float kv = autoGain ? krms / Math.max(kickPeak = Math.max(krms, kickPeak * 0.9995f), 0.01f) : krms * 4f;
+        kv = Math.min(1f, kv);
 
         float l, b, h;
         if (autoGain) {
@@ -542,15 +556,17 @@ public final class AlcAudio {
         bass += (b - bass) * Math.min(1f, k * 1.5f);
         high += (h - high) * k;
 
-        // Beat: bass jumps well above its recent average
+        // Beat (kick): the kick band jumps well above its recent average
+        int sensitivity = kb.sensitivity, beatGapMs = kb.gap;
         bassAvg += (b - bassAvg) * 0.05f;
+        kickAvg += (kv - kickAvg) * 0.05f;
         if (now < lastBeatTime) {
             lastBeatTime = 0;   // clock jumped backwards
         }
         float ratio = 2.0f - sensitivity / 100f * 0.9f;     // 2.0 (strict) .. 1.1 (eager)
         float floor = 0.5f - sensitivity / 100f * 0.35f;    // 0.5 .. 0.15
-        if (b > floor && b > bassAvg * ratio && now - lastBeatTime > beatGapMs) {
-            float strength = Math.min(1f, b / Math.max(bassAvg, 0.05f) / 3f);
+        if (kv > floor && kv > kickAvg * ratio && now - lastBeatTime > beatGapMs) {
+            float strength = Math.min(1f, kv / Math.max(kickAvg, 0.05f) / 3f);
             lastBeatTime = now;
             beatCount++;
             System.arraycopy(beatTimes, 0, beatTimes, 1, beatTimes.length - 1);
@@ -567,7 +583,7 @@ public final class AlcAudio {
         }
 
         // Engine v2: spectrum, bands, waveform, snare/hat transients, pitch
-        int hits = spectrum.process(samples, count, now, g, sensitivity, smoothing, autoGain);
+        int hits = spectrum.process(samples, count, now, g, sensitivity, smoothing, autoGain, BANDS);
         if ((hits & (1 << SNARE)) != 0) {
             fireHit(SNARE, spectrum.strength(SNARE));
         }

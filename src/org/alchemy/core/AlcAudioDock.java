@@ -1,0 +1,939 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.*;
+import java.awt.event.*;
+import java.awt.geom.Rectangle2D;
+import java.util.List;
+import java.util.prefs.Preferences;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.event.ChangeEvent;
+import javax.swing.event.ChangeListener;
+
+/**
+ * Kinseam: the Audio panel. Docks to the left of the main window (the Brushes panel docks
+ * on the right), can be pulled out, resized and dragged taller or shorter, and remembers
+ * all of it. Shows the input, the live spectrum with the bands the brushes listen to
+ * (drag their ends), genre presets, and the music settings of the brush in use.
+ */
+final class AlcAudioDock extends JDialog implements AlcConstants {
+
+    private static final Preferences PREFS = Preferences.userRoot().node("org/alchemy/audiodock");
+    private static final int SNAP = 40, MIN_W = 220;
+    static final Color[] BAND_COLORS = {
+        new Color(0xDDB65C), new Color(0xE8875A), new Color(0x7FB3E6), new Color(0xC9A8F0), new Color(0x86A898)};
+
+    private final AlcAudio audio = AlcAudio.get();
+    private final AlcAudioBands bands = AlcAudioBands.get();
+    private int selected = AlcAudioBands.KICK;
+    private final long[] flashUntil = new long[AlcAudioBands.COUNT];
+    private final int[] lastHits = new int[AlcAudioBands.COUNT];
+
+    private final JLabel status = new JLabel(" ");
+    private final JComboBox inputBox = new JComboBox();
+    private boolean filling;
+    private final JComboBox presetBox = new JComboBox();
+    private boolean fillingPresets;
+    private final Spectrum spectrum = new Spectrum();
+    private final Lanes lanes = new Lanes();
+    private final JLabel bandTitle = new JLabel(" ");
+    private final JSlider sensSlider = slider(0, 100, 50);
+    private final JLabel sensLabel = dim("Sensitivity");
+    private final JSlider gapSlider = slider(30, 1000, 180);
+    private final JLabel gapLabel = dim("Gap between hits");
+    private final JSlider smoothSlider = slider(0, 100, 30);
+    private final JLabel smoothLabel = dim("Smoothing");
+    private final JPanel drumRows = new JPanel();
+    private boolean updating;
+    private final JPanel brushBox = new JPanel();
+    private final JLabel brushName = new JLabel(" ");
+    private AlcModule shownBrush;
+    private final Timer refresh;
+
+    private int userHeight = PREFS.getInt("height", 0);
+    private int placedHeight = -1;
+    private boolean docked = PREFS.getBoolean("docked", true);
+    private boolean placing;
+
+    AlcAudioDock(Frame owner) {
+        super(owner, "Audio", false);
+        setDefaultCloseOperation(HIDE_ON_CLOSE);
+        Color bg = AlcTheme.bg();
+
+        JPanel col = new Column();
+        col.setLayout(new BoxLayout(col, BoxLayout.PAGE_AXIS));
+        col.setBackground(bg);
+
+        // ------------------------------------------------ header: listening, BPM
+        status.setFont(FONT_SMALL);
+        status.setForeground(AlcTheme.textDim());
+        status.setBorder(new EmptyBorder(8, 12, 8, 12));
+        col.add(left(status));
+        col.add(line());
+
+        // ------------------------------------------------ input
+        JPanel input = section("INPUT");
+        input.add(left(dim("Device (remembered)")));
+        inputBox.setFont(FONT_SMALL);
+        inputBox.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                Object sel = inputBox.getSelectedItem();
+                if (!filling && sel != null && !sel.equals(audio.getInputName())) {
+                    audio.setInputName(sel.toString());
+                }
+            }
+        });
+        input.add(full(inputBox));
+        final JLabel gainLabel = dim("Gain " + audio.getGain() + "%");
+        input.add(gap(6));
+        input.add(left(gainLabel));
+        final JSlider gain = slider(25, 400, audio.getGain());
+        gain.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                audio.setGain(gain.getValue());
+                gainLabel.setText("Gain " + gain.getValue() + "%");
+            }
+        });
+        input.add(full(gain));
+        final JCheckBox auto = new JCheckBox("Auto-gain (quiet and loud tracks both fill the meters)", audio.isAutoGain());
+        auto.setFont(FONT_SMALL);
+        auto.setOpaque(false);
+        auto.setForeground(AlcTheme.text());
+        auto.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                audio.setAutoGain(auto.isSelected());
+            }
+        });
+        input.add(left(auto));
+        input.add(gap(4));
+        input.add(left(dim("Level")));
+        input.add(full(new Meter()));
+        col.add(input);
+        col.add(line());
+
+        // ------------------------------------------------ spectrum and bands
+        JPanel spec = section("SPECTRUM & BANDS");
+        JPanel presetRow = new JPanel(new BorderLayout(6, 0));
+        presetRow.setOpaque(false);
+        presetBox.setFont(FONT_SMALL);
+        presetBox.setToolTipText("Genre presets set every band's range, sensitivity and gap - a starting point to adjust");
+        presetBox.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                Object sel = presetBox.getSelectedItem();
+                if (!fillingPresets && sel != null && !sel.equals(bands.getPreset()) && !"Custom".equals(sel)) {
+                    bands.applyPreset(sel.toString());
+                }
+            }
+        });
+        JButton save = new JButton("Save...");
+        save.setFont(FONT_SMALL);
+        save.setToolTipText("Save the bands as your own preset");
+        save.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                String name = JOptionPane.showInputDialog(AlcAudioDock.this, "Name for this preset:", "Save Preset", JOptionPane.PLAIN_MESSAGE);
+                if (name != null && name.trim().length() > 0) {
+                    if (bands.isBuiltIn(name.trim())) {
+                        JOptionPane.showMessageDialog(AlcAudioDock.this, "\"" + name.trim() + "\" is a built-in preset - pick another name.");
+                        return;
+                    }
+                    bands.savePreset(name);
+                }
+            }
+        });
+        presetRow.add(dim("Preset"), BorderLayout.WEST);
+        presetRow.add(presetBox, BorderLayout.CENTER);
+        presetRow.add(save, BorderLayout.EAST);
+        spec.add(full(presetRow));
+        spec.add(gap(6));
+        spec.add(full(spectrum));
+        spec.add(gap(4));
+        spec.add(left(dim("Click a band; drag its ends or its middle")));
+        spec.add(gap(2));
+        spec.add(full(lanes));
+        spec.add(gap(6));
+
+        JPanel box = new JPanel();
+        box.setLayout(new BoxLayout(box, BoxLayout.PAGE_AXIS));
+        box.setBackground(AlcTheme.highlight());
+        box.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(AlcTheme.line()), new EmptyBorder(6, 8, 6, 8)));
+        bandTitle.setFont(FONT_SMALL_BOLD);
+        bandTitle.setForeground(AlcTheme.text());
+        box.add(left(bandTitle));
+        drumRows.setLayout(new BoxLayout(drumRows, BoxLayout.PAGE_AXIS));
+        drumRows.setOpaque(false);
+        drumRows.add(left(sensLabel));
+        drumRows.add(full(sensSlider));
+        drumRows.add(left(gapLabel));
+        drumRows.add(full(gapSlider));
+        box.add(full(drumRows));
+        box.add(left(smoothLabel));
+        box.add(full(smoothSlider));
+        sensSlider.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                sensLabel.setText("Sensitivity " + sensSlider.getValue());
+                if (!updating) {
+                    bands.setSensitivity(selected, sensSlider.getValue());
+                }
+            }
+        });
+        gapSlider.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                gapLabel.setText("Gap between hits " + gapSlider.getValue() + " ms");
+                if (!updating) {
+                    bands.setGap(selected, gapSlider.getValue());
+                }
+            }
+        });
+        smoothSlider.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                smoothLabel.setText("Smoothing " + smoothSlider.getValue() + " (all bands)");
+                if (!updating) {
+                    bands.setSmoothing(smoothSlider.getValue());
+                }
+            }
+        });
+        spec.add(full(box));
+        col.add(spec);
+        col.add(line());
+
+        // ------------------------------------------------ this brush
+        JPanel brush = section("THIS BRUSH");
+        brushName.setFont(FONT_SMALL_BOLD);
+        brushName.setForeground(AlcTheme.text());
+        brush.add(left(brushName));
+        brush.add(gap(4));
+        brushBox.setLayout(new BoxLayout(brushBox, BoxLayout.PAGE_AXIS));
+        brushBox.setOpaque(false);
+        brush.add(full(brushBox));
+        col.add(brush);
+        col.add(Box.createVerticalGlue());
+
+        JScrollPane scroll = new JScrollPane(col, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(null);
+        scroll.getViewport().setBackground(bg);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        getContentPane().setBackground(bg);
+        getContentPane().add(scroll, BorderLayout.CENTER);
+
+        bands.addListener(new Runnable() {
+
+            public void run() {
+                SwingUtilities.invokeLater(new Runnable() {
+
+                    public void run() {
+                        syncBands();
+                    }
+                });
+            }
+        });
+        syncBands();
+
+        refresh = new Timer(33, new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                tick();
+            }
+        });
+
+        // ------------------------------------------------ size and docking (mirror of the Brushes panel)
+        int w = Math.max(MIN_W, PREFS.getInt("width", 300));
+        setSize(w, Math.max(400, owner.getHeight()));
+        setMinimumSize(new Dimension(MIN_W, 240));
+        addComponentListener(new ComponentAdapter() {
+
+            @Override
+            public void componentMoved(ComponentEvent e) {
+                if (placing || !isVisible()) {
+                    return;
+                }
+                Rectangle d = dockBounds();
+                boolean near = Math.abs(getX() - d.x) < SNAP && Math.abs(getY() - d.y) < SNAP * 2;
+                if (near != docked) {
+                    docked = near;
+                    PREFS.putBoolean("docked", docked);
+                }
+                if (docked && (getX() != d.x || getY() != d.y)) {
+                    dock();
+                } else if (!docked) {
+                    PREFS.putInt("x", getX());
+                    PREFS.putInt("y", getY());
+                    AlcWindowMemory.flushSoon();
+                }
+            }
+
+            @Override
+            public void componentResized(ComponentEvent e) {
+                if (placing || !isVisible()) {
+                    return;
+                }
+                PREFS.putInt("width", getWidth());
+                if (getHeight() != placedHeight) {
+                    userHeight = getHeight();
+                    PREFS.putInt("height", userHeight);
+                }
+                AlcWindowMemory.flushSoon();
+                if (docked) {
+                    dock();
+                }
+            }
+        });
+        owner.addComponentListener(new ComponentAdapter() {
+
+            @Override
+            public void componentMoved(ComponentEvent e) {
+                if (docked && isVisible()) {
+                    dock();
+                }
+            }
+
+            @Override
+            public void componentResized(ComponentEvent e) {
+                if (docked && isVisible()) {
+                    dock();
+                }
+            }
+        });
+        getRootPane().getActionMap().setParent(((JFrame) owner).getRootPane().getActionMap());
+    }
+
+    // ---------------------------------------------------------------- open / close
+
+    void toggle() {
+        if (isVisible()) {
+            close();
+        } else {
+            open();
+        }
+    }
+
+    void open() {
+        audio.use();
+        fillInputs();
+        showBrush(currentBrush());
+        copyShortcuts();
+        if (docked) {
+            dock();
+        } else {
+            Point p = new Point(PREFS.getInt("x", 0), PREFS.getInt("y", 0));
+            if (!onScreen(p)) {
+                docked = true;
+                dock();
+            } else {
+                placing = true;
+                setBounds(p.x, p.y, getWidth(), userHeight > 0 ? userHeight : getHeight());
+                placing = false;
+            }
+        }
+        setVisible(true);
+        refresh.start();
+        PREFS.putBoolean("open", true);
+        getOwner().requestFocus();
+    }
+
+    void close() {
+        PREFS.putInt("x", getX());
+        PREFS.putInt("y", getY());
+        setVisible(false);
+        refresh.stop();
+        PREFS.putBoolean("open", false);
+    }
+
+    @Override
+    protected void processWindowEvent(WindowEvent e) {
+        if (e.getID() == WindowEvent.WINDOW_CLOSING) {
+            close();
+            return;
+        }
+        super.processWindowEvent(e);
+    }
+
+    /** Was the panel open when Kinseam last closed? (open the first time) */
+    static boolean wasOpen() {
+        return PREFS.getBoolean("open", true);
+    }
+
+    /** The brush in use changed */
+    void brushChanged() {
+        if (isVisible()) {
+            showBrush(currentBrush());
+        }
+    }
+
+    private static AlcModule currentBrush() {
+        AlcPlugins pl = Alchemy.plugins;
+        if (pl == null || pl.creates == null || pl.currentCreate < 0 || pl.currentCreate >= pl.creates.length) {
+            return null;
+        }
+        return pl.creates[pl.currentCreate];
+    }
+
+    // ---------------------------------------------------------------- input
+
+    private void fillInputs() {
+        filling = true;
+        try {
+            inputBox.removeAllItems();
+            List<String> names = audio.getInputNames();
+            for (String n : names) {
+                inputBox.addItem(n);
+            }
+            String saved = audio.getSavedInputName();
+            if (saved != null && !names.contains(saved)) {
+                inputBox.addItem(saved);
+            }
+            if (saved != null) {
+                inputBox.setSelectedItem(saved);
+            } else if (audio.getInputName() != null) {
+                inputBox.setSelectedItem(audio.getInputName());
+            }
+        } finally {
+            filling = false;
+        }
+    }
+
+    // ---------------------------------------------------------------- bands
+
+    private void syncBands() {
+        fillingPresets = true;
+        try {
+            presetBox.removeAllItems();
+            for (String n : bands.presetNames()) {
+                presetBox.addItem(n);
+            }
+            presetBox.setSelectedItem(bands.getPreset());
+        } finally {
+            fillingPresets = false;
+        }
+        select(selected);
+    }
+
+    private void select(int i) {
+        selected = i;
+        AlcAudioBands.Band b = bands.bands[i];
+        updating = true;
+        try {
+            bandTitle.setText(AlcAudioBands.NAMES[i] + "  \u00B7  " + AlcAudioBands.rangeText(b));
+            boolean drum = AlcAudioBands.DRUM[i];
+            drumRows.setVisible(drum);
+            if (drum) {
+                sensSlider.setValue(b.sensitivity);
+                gapSlider.setValue(b.gap);
+                sensLabel.setText("Sensitivity " + b.sensitivity);
+                gapLabel.setText("Gap between hits " + b.gap + " ms");
+            }
+            smoothSlider.setValue(bands.getSmoothing());
+            smoothLabel.setText("Smoothing " + bands.getSmoothing() + " (all bands)");
+        } finally {
+            updating = false;
+        }
+        lanes.repaint();
+        spectrum.repaint();
+    }
+
+    private void tick() {
+        float bpm = audio.getBpm();
+        boolean on = audio.isRunning();
+        status.setText(audio.getStatus() + (bpm > 0 ? String.format("  \u00B7  %.0f BPM", bpm) : ""));
+        status.setForeground(on && audio.msSinceBeat() < 120 ? AlcTheme.accent() : AlcTheme.textDim());
+        int[] hits = {0, audio.getKickCount(), audio.getSnareCount(), audio.getHatCount(), 0};
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < hits.length; i++) {
+            if (hits[i] != lastHits[i]) {
+                lastHits[i] = hits[i];
+                flashUntil[i] = now + 110;
+            }
+        }
+        repaintLive(spectrum);
+        repaintLive(lanes);
+        for (Component c : meters) {
+            repaintLive(c);
+        }
+    }
+
+    private static void repaintLive(Component c) {
+        if (c.isShowing()) {
+            c.repaint();
+        }
+    }
+
+    // ---------------------------------------------------------------- this brush
+
+    private void showBrush(AlcModule m) {
+        shownBrush = m;
+        brushBox.removeAll();
+        brushName.setText(m == null ? " " : m.getName());
+        final AlcMusic mu = AlcMusic.of(m);
+        if (mu == null) {
+            JLabel l = dim("<html>This brush's audio settings are still in the Brushes panel for now.</html>");
+            brushBox.add(left(l));
+        } else {
+            final JCheckBox music = new JCheckBox("Music (the strokes move with the audio)", mu.isOn());
+            music.setFont(FONT_SMALL);
+            music.setOpaque(false);
+            music.setForeground(AlcTheme.text());
+            music.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    mu.setOn(music.isSelected());
+                }
+            });
+            brushBox.add(left(music));
+            brushBox.add(gap(4));
+            brushBox.add(left(dim("Listens to")));
+            JPanel pills = new JPanel(new AlcBrushPanel.WrapLayout(FlowLayout.LEFT, 4, 4));
+            pills.setOpaque(false);
+            ButtonGroup group = new ButtonGroup();
+            for (int i = 0; i < AlcMusic.LISTEN.length; i++) {
+                final int idx = i;
+                JToggleButton p = new JToggleButton(AlcMusic.LISTEN[i]);
+                p.setFont(FONT_SMALL);
+                p.setFocusable(false);
+                p.setMargin(new Insets(2, 8, 2, 8));
+                p.setSelected(mu.getListen() == i);
+                p.setToolTipText(i == 0 ? "Bass and kicks together" : "Move with the " + AlcMusic.LISTEN[i] + " band");
+                p.addActionListener(new ActionListener() {
+
+                    public void actionPerformed(ActionEvent e) {
+                        mu.setListen(idx);
+                    }
+                });
+                group.add(p);
+                pills.add(p);
+            }
+            brushBox.add(full(pills));
+            addSlider(brushBox, "React", "How strongly the strokes move with the music", mu.getReact(), new AlcSubControls.Setter() {
+
+                public void set(int v) {
+                    mu.setReact(v);
+                }
+            });
+            final JPanel more = new JPanel();
+            more.setLayout(new BoxLayout(more, BoxLayout.PAGE_AXIS));
+            more.setOpaque(false);
+            addSlider(more, "Swell", "How much each hit makes the strokes grow", mu.getSwell(), new AlcSubControls.Setter() {
+
+                public void set(int v) {
+                    mu.setSwell(v);
+                }
+            });
+            addSlider(more, "Ripple", "How much the sound wave ripples along the strokes", mu.getRipple(), new AlcSubControls.Setter() {
+
+                public void set(int v) {
+                    mu.setRipple(v);
+                }
+            });
+            final JCheckBox moreBox = new JCheckBox("More", PREFS.getBoolean("more", false));
+            moreBox.setFont(FONT_SMALL);
+            moreBox.setOpaque(false);
+            moreBox.setForeground(AlcTheme.textDim());
+            moreBox.setToolTipText("Show Swell and Ripple (React moves both together)");
+            more.setVisible(moreBox.isSelected());
+            moreBox.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    PREFS.putBoolean("more", moreBox.isSelected());
+                    more.setVisible(moreBox.isSelected());
+                    brushBox.revalidate();
+                }
+            });
+            brushBox.add(left(moreBox));
+            brushBox.add(full(more));
+        }
+        brushBox.revalidate();
+        brushBox.repaint();
+    }
+
+    private void addSlider(JPanel to, final String name, String tip, int value, final AlcSubControls.Setter setter) {
+        final JLabel l = dim(name + " " + value);
+        final JSlider s = slider(0, 100, value);
+        s.setToolTipText(tip);
+        s.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                l.setText(name + " " + s.getValue());
+                setter.set(s.getValue());
+            }
+        });
+        to.add(left(l));
+        to.add(full(s));
+    }
+
+    // ---------------------------------------------------------------- spectrum and lanes
+
+    /** x position (0..w) of a frequency on the log axis */
+    static float xOf(float hz, int w) {
+        return (float) (w * Math.log10(hz / AlcAudioBands.MIN_HZ) / 3.0);
+    }
+
+    static float hzOf(float x, int w) {
+        return (float) (AlcAudioBands.MIN_HZ * Math.pow(1000, Math.max(0, Math.min(1, x / Math.max(1, w)))));
+    }
+
+    /** The live spectrum on a log axis, the selected band tinted */
+    private final class Spectrum extends JComponent {
+
+        private float[] cols = new float[0];
+
+        Spectrum() {
+            setPreferredSize(new Dimension(260, 110));
+            setMinimumSize(new Dimension(100, 110));
+            setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0;
+            int w = getWidth(), h = getHeight() - 14;
+            g.setColor(AlcTheme.LACQUER);
+            g.fillRect(0, 0, w, h);
+            AlcAudioBands.Band sel = bands.bands[selected];
+            Color sc = BAND_COLORS[selected];
+            int sx0 = Math.round(xOf(sel.lo, w)), sx1 = Math.round(xOf(sel.hi, w));
+            g.setColor(new Color(sc.getRed(), sc.getGreen(), sc.getBlue(), 40));
+            g.fillRect(sx0, 0, Math.max(1, sx1 - sx0), h);
+            // columns, each the loudest bin under it
+            int n = Math.max(8, w / 5);
+            if (cols.length != n) {
+                cols = new float[n];
+            }
+            float[] spec = audio.getSpectrum();
+            int bins = spec == null ? 0 : spec.length;
+            java.util.Arrays.fill(cols, 0);
+            for (int k = 1; k < bins; k++) {
+                float hz = audio.getSpectrumHz(k);
+                if (hz < AlcAudioBands.MIN_HZ || hz > AlcAudioBands.MAX_HZ) {
+                    continue;
+                }
+                int c = Math.min(n - 1, (int) (xOf(hz, w) / w * n));
+                cols[c] = Math.max(cols[c], spec[k]);
+            }
+            // fill gaps at the low end (few bins per column there)
+            for (int c = 1; c < n; c++) {
+                if (cols[c] == 0) {
+                    cols[c] = cols[c - 1] * 0.92f;
+                }
+            }
+            float cw = w / (float) n;
+            for (int c = 0; c < n; c++) {
+                float x = c * cw;
+                float hz = hzOf(x + cw / 2, w);
+                boolean in = hz >= sel.lo && hz <= sel.hi;
+                g.setColor(in ? sc : AlcTheme.CELADON_GREEN);
+                int bh = Math.round(cols[c] * (h - 4));
+                g.fill(new Rectangle2D.Float(x + 0.5f, h - bh, Math.max(1, cw - 1), bh));
+            }
+            g.setColor(AlcTheme.line());
+            g.drawRect(0, 0, w - 1, h - 1);
+            // axis
+            g.setFont(FONT_SMALL.deriveFont(9f));
+            g.setColor(AlcTheme.textDim());
+            float[] ticks = {20, 100, 1000, 10000};
+            String[] names = {"20", "100", "1k", "10k"};
+            for (int i = 0; i < ticks.length; i++) {
+                g.drawString(names[i], Math.round(xOf(ticks[i], w)) + 2, h + 11);
+            }
+        }
+    }
+
+    /** One row per band: its range as a strip with handles; click to select, drag to change */
+    private final class Lanes extends JComponent {
+
+        private static final int ROW = 30, STRIP_Y = 16, STRIP_H = 8, GRAB = 7;
+        private int dragBand = -1, dragMode;   // 0 lo, 1 hi, 2 both
+        private float dragStartX, dragLo, dragHi;
+
+        Lanes() {
+            int h = ROW * AlcAudioBands.COUNT;
+            setPreferredSize(new Dimension(260, h));
+            setMinimumSize(new Dimension(100, h));
+            setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            MouseAdapter ma = new MouseAdapter() {
+
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    int i = Math.max(0, Math.min(AlcAudioBands.COUNT - 1, e.getY() / ROW));
+                    if (i != selected) {
+                        select(i);
+                    }
+                    AlcAudioBands.Band b = bands.bands[i];
+                    int w = getWidth();
+                    float x0 = xOf(b.lo, w), x1 = xOf(b.hi, w);
+                    float x = e.getX();
+                    dragBand = i;
+                    dragStartX = x;
+                    dragLo = x0;
+                    dragHi = x1;
+                    if (Math.abs(x - x0) <= GRAB) {
+                        dragMode = 0;
+                    } else if (Math.abs(x - x1) <= GRAB && i != AlcAudioBands.HIGHS) {
+                        dragMode = 1;
+                    } else if (x > x0 && x < x1) {
+                        dragMode = 2;
+                    } else {
+                        dragBand = -1;
+                    }
+                }
+
+                @Override
+                public void mouseDragged(MouseEvent e) {
+                    if (dragBand < 0) {
+                        return;
+                    }
+                    int w = getWidth();
+                    float dx = e.getX() - dragStartX;
+                    float lo = dragLo, hi = dragHi;
+                    if (dragMode == 0) {
+                        lo = Math.min(dragLo + dx, dragHi - 6);
+                    } else if (dragMode == 1) {
+                        hi = Math.max(dragHi + dx, dragLo + 6);
+                    } else {
+                        float span = dragHi - dragLo;
+                        lo = Math.max(0, Math.min(w - span, dragLo + dx));
+                        hi = lo + span;
+                    }
+                    bands.setRange(dragBand, hzOf(lo, w), hzOf(hi, w));
+                }
+
+                @Override
+                public void mouseReleased(MouseEvent e) {
+                    dragBand = -1;
+                }
+
+                @Override
+                public void mouseMoved(MouseEvent e) {
+                    int i = Math.max(0, Math.min(AlcAudioBands.COUNT - 1, e.getY() / ROW));
+                    AlcAudioBands.Band b = bands.bands[i];
+                    int w = getWidth();
+                    float x = e.getX();
+                    boolean edge = Math.abs(x - xOf(b.lo, w)) <= GRAB || (i != AlcAudioBands.HIGHS && Math.abs(x - xOf(b.hi, w)) <= GRAB);
+                    setCursor(Cursor.getPredefinedCursor(edge ? Cursor.E_RESIZE_CURSOR : Cursor.HAND_CURSOR));
+                }
+            };
+            addMouseListener(ma);
+            addMouseMotionListener(ma);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0;
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int w = getWidth();
+            long now = System.currentTimeMillis();
+            g.setFont(FONT_SMALL);
+            FontMetrics fm = g.getFontMetrics();
+            for (int i = 0; i < AlcAudioBands.COUNT; i++) {
+                int y = i * ROW;
+                AlcAudioBands.Band b = bands.bands[i];
+                Color c = BAND_COLORS[i];
+                if (i == selected) {
+                    g.setColor(AlcTheme.highlight());
+                    g.fillRoundRect(0, y + 1, w, ROW - 2, 6, 6);
+                    g.setColor(c);
+                    g.drawRoundRect(0, y + 1, w - 1, ROW - 3, 6, 6);
+                }
+                // hit light for drums
+                boolean drum = AlcAudioBands.DRUM[i];
+                boolean lit = drum && now < flashUntil[i];
+                g.setColor(lit ? c : (drum ? AlcTheme.CELADON_GREEN : c));
+                g.fillOval(6, y + 5, 8, 8);
+                g.setColor(AlcTheme.text());
+                g.drawString(AlcAudioBands.NAMES[i], 18, y + 13);
+                g.setColor(AlcTheme.textDim());
+                String r = AlcAudioBands.rangeText(b);
+                g.drawString(r, w - fm.stringWidth(r) - 6, y + 13);
+                // strip
+                int sy = y + STRIP_Y;
+                g.setColor(AlcTheme.box());
+                g.fillRoundRect(4, sy, w - 8, STRIP_H, 4, 4);
+                int x0 = Math.round(xOf(b.lo, w)), x1 = Math.round(xOf(b.hi, w));
+                x0 = Math.max(4, x0);
+                x1 = Math.min(w - 4, x1);
+                g.setColor(c);
+                g.fillRoundRect(x0, sy, Math.max(4, x1 - x0), STRIP_H, 4, 4);
+                g.setColor(AlcTheme.text());
+                g.fillRoundRect(x0 - 2, sy - 3, 4, STRIP_H + 6, 2, 2);
+                if (i != AlcAudioBands.HIGHS) {
+                    g.fillRoundRect(x1 - 2, sy - 3, 4, STRIP_H + 6, 2, 2);
+                }
+            }
+        }
+    }
+
+    private final java.util.List<Component> meters = new java.util.ArrayList<Component>();
+
+    /** Level meter */
+    private final class Meter extends JComponent {
+
+        Meter() {
+            setPreferredSize(new Dimension(200, 10));
+            setMaximumSize(new Dimension(Integer.MAX_VALUE, 10));
+            meters.add(this);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            int w = getWidth();
+            g.setColor(AlcTheme.box());
+            g.fillRect(0, 2, w, 6);
+            g.setColor(AlcTheme.CRACKLE);
+            g.fillRect(0, 2, Math.round(w * Math.min(1f, audio.getLevel())), 6);
+        }
+    }
+
+    // ---------------------------------------------------------------- docking
+
+    /** Where the panel sits when docked: just left of the main window, or over its left
+     *  side when there is no room on the screen (full screen, maximised) */
+    private Rectangle dockBounds() {
+        Window o = getOwner();
+        Rectangle w = o.getBounds();
+        GraphicsConfiguration gc = o.getGraphicsConfiguration();
+        Rectangle scr = gc.getBounds();
+        Insets in = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+        Rectangle area = new Rectangle(scr.x + in.left, scr.y + in.top, scr.width - in.left - in.right, scr.height - in.top - in.bottom);
+        int width = Math.max(MIN_W, getWidth());
+        int x = w.x - width;
+        if (x < area.x) {
+            x = Math.max(w.x, area.x);
+        }
+        int y = Math.max(area.y, w.y);
+        int bottom = Math.min(area.y + area.height, w.y + w.height);
+        int h = userHeight > 0 ? userHeight : bottom - y;
+        h = Math.min(h, area.y + area.height - y);
+        return new Rectangle(x, y, width, Math.max(240, h));
+    }
+
+    private void dock() {
+        placing = true;
+        Rectangle b = dockBounds();
+        placedHeight = b.height;
+        setBounds(b);
+        placing = false;
+    }
+
+    private static boolean onScreen(Point p) {
+        for (GraphicsDevice d : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
+            if (d.getDefaultConfiguration().getBounds().contains(p.x + 20, p.y + 20)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void copyShortcuts() {
+        InputMap from = ((JFrame) getOwner()).getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+        InputMap to = getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+        KeyStroke[] keys = from.allKeys();
+        if (keys != null) {
+            for (KeyStroke k : keys) {
+                to.put(k, from.get(k));
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- pieces
+
+    /** The panel's contents: always as wide as the panel, scrolling up and down */
+    private static final class Column extends JPanel implements Scrollable {
+
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        public int getScrollableUnitIncrement(Rectangle r, int o, int d) {
+            return 16;
+        }
+
+        public int getScrollableBlockIncrement(Rectangle r, int o, int d) {
+            return r.height - 32;
+        }
+
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
+    }
+
+    private static JPanel section(String name) {
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.PAGE_AXIS));
+        p.setOpaque(false);
+        p.setBorder(new EmptyBorder(8, 12, 10, 12));
+        JLabel l = new JLabel(name);
+        l.setFont(FONT_SMALL_BOLD);
+        l.setForeground(AlcTheme.accent());
+        p.add(left(l));
+        p.add(gap(6));
+        p.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return p;
+    }
+
+    private static JLabel dim(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(FONT_SMALL);
+        l.setForeground(AlcTheme.textDim());
+        return l;
+    }
+
+    private static JSlider slider(int min, int max, int value) {
+        JSlider s = new JSlider(min, max, Math.max(min, Math.min(max, value)));
+        s.setOpaque(false);
+        s.setFocusable(false);
+        return s;
+    }
+
+    private static JComponent left(JComponent c) {
+        c.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return c;
+    }
+
+    /** Stretch across the panel, as tall as it wants to be (even when that changes later) */
+    private static JComponent full(JComponent c) {
+        JPanel wrap = new JPanel(new BorderLayout()) {
+
+            @Override
+            public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+        };
+        wrap.setOpaque(false);
+        wrap.add(c, BorderLayout.CENTER);
+        wrap.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return wrap;
+    }
+
+    private static Component gap(int h) {
+        Component c = Box.createVerticalStrut(h);
+        ((JComponent) c).setAlignmentX(Component.LEFT_ALIGNMENT);
+        return c;
+    }
+
+    private static JComponent line() {
+        JPanel l = new JPanel();
+        l.setBackground(AlcTheme.line());
+        l.setPreferredSize(new Dimension(1, 1));
+        l.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
+        l.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return l;
+    }
+}

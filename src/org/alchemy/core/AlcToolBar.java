@@ -126,6 +126,16 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         return brushPanel;
     }
 
+    /** Kinseam: the Audio side panel (docks on the left) */
+    private AlcAudioDock audioDock;
+
+    AlcAudioDock audioDock() {
+        if (audioDock == null) {
+            audioDock = new AlcAudioDock(Alchemy.window);
+        }
+        return audioDock;
+    }
+
     private boolean brushPanelOpen() {
         return brushPanel != null && brushPanel.isVisible();
     }
@@ -184,6 +194,9 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         }
         AlcModule m = Alchemy.plugins.creates[i];
         applyRequiredStyle(m);
+        if (audioDock != null) {
+            audioDock.brushChanged();
+        }
         javax.swing.ImageIcon icon = AlcUtil.getImageIcon(m.getIconUrl());
         if (icon != null && icon.getIconWidth() > 0) {
             int w = Math.max(28, icon.getIconWidth() + 6), h = Math.max(24, icon.getIconHeight());
@@ -279,6 +292,9 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     void openBrushPanelAtStartup() {
         if (AlcBrushPanel.wasOpen()) {
             brushPanel().open();
+        }
+        if (AlcAudioDock.wasOpen()) {
+            audioDock().open();
         }
     }
 
@@ -1340,14 +1356,11 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         AbstractAction audioAction = new AbstractAction() {
 
             public void actionPerformed(ActionEvent e) {
-                if (audioPanel == null) {
-                    audioPanel = new AlcAudioPanel(Alchemy.window);
-                }
-                audioPanel.open();
+                audioDock().toggle();
             }
         };
         AlcButton audioButton = new AlcButton(audioAction);
-        audioButton.setup("Audio", "Audio input, beat sensitivity and meters shared by all brushes",
+        audioButton.setup("Audio", "The Audio panel: input, spectrum, bands, genre presets and this brush's music settings",
                 AlcUtil.getUrlPath("audio.png"));
         toolBar.add(audioButton);
 

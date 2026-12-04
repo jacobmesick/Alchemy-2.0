@@ -73,7 +73,7 @@ final class AlcAudioSpectrum {
      * @param smoothing   0..100
      * @return bitmask of transients detected in this block (1 << KICK etc. - kick is reported by AlcAudio)
      */
-    int process(float[] samples, int count, long now, float gain, int sensitivity, int smoothing, boolean autoGain) {
+    int process(float[] samples, int count, long now, float gain, int sensitivity, int smoothing, boolean autoGain, AlcAudioBands bandSet) {
         // 1. Ring buffer (the raw waveform)
         for (int i = 0; i < count; i++) {
             ring[ringPos] = samples[i] * gain;
@@ -134,19 +134,21 @@ final class AlcAudioSpectrum {
         // 5. Transients: spectral flux (rising energy) in the snare and hi-hat regions
         int hits = 0;
         // A snare/clap has a body (150-1500 Hz) as well as noise; a hi-hat is almost all top end.
-        float fLow = flux(30, 150), fBody = flux(180, 1500), fMid = flux(1500, 6000), fTop = flux(7000, 16000);
-        // Snare noise lives mostly in 1.5-6 kHz; the body only helps it stand apart from hats
-        float snareFlux = fMid * 0.75f + fBody * 0.25f;
+        AlcAudioBands.Band kb = bandSet.bands[AlcAudioBands.KICK], sb = bandSet.bands[AlcAudioBands.SNARE], tb = bandSet.bands[AlcAudioBands.HAT];
+        float fLow = flux(kb.lo, Math.max(kb.hi, 150)), fBody = flux(180, 1500), fMid = flux(sb.lo, sb.hi), fTop = flux(tb.lo, tb.hi);
+        // Kinseam: the Snare band sets where the snare is heard. A high band (noise only) gets a
+        // little help from the body; a wide one that reaches down already includes it.
+        float snareFlux = sb.lo >= 1000 ? fMid * 0.75f + fBody * 0.25f : fMid;
         // Suppress the snare when the rise is mostly sub/bass (that's a kick)
         if (fLow > 0 && fMid < fLow * 0.6f) {
             snareFlux *= 0.25f;
         }
         // Suppress the snare when the rise is mostly top end (that's a hat)
-        if (fTop > 0 && fBody < fTop * 0.35f) {
+        if (fTop > 0 && fBody < fTop * 0.35f && sb.hi < tb.lo * 1.5f) {
             snareFlux *= 0.25f;
         }
-        hits |= detect(SNARE, snareFlux, now, 110, sensitivity);
-        hits |= detect(HAT, fTop, now, 55, sensitivity);
+        hits |= detect(SNARE, snareFlux, now, sb.gap, sb.sensitivity);
+        hits |= detect(HAT, fTop, now, tb.gap, tb.sensitivity);
 
         // 6. Pitch (every other block keeps the cost low)
         if ((++blocks & 1) == 0) {

@@ -154,10 +154,10 @@ public final class AlcMusic {
         }
         restored = false;
         // 3. Move them: the bass and each kick swell them, the sound wave ripples along them
-        float bass = audio.getBass(), lvl = audio.getLevel(), kick = kickPulse();
+        float lvl = audio.getLevel(), kick = kickPulse(), drive = drive();
         phase += 0.25f + 1.5f * lvl;
-        float grow = 1f + r * (0.45f * bass + 0.35f * kick);
-        float ripple = r * (26f * lvl + 18f * kick);
+        float grow = 1f + r * 0.8f * drive * (swellAmt / 50f);
+        float ripple = r * (26f * lvl + 18f * kick) * (rippleAmt / 50f);
         wave = audio.getWaveform(wave);
         float peak = 0.0001f;
         for (float v : wave) {
@@ -208,26 +208,98 @@ public final class AlcMusic {
         return out;
     }
 
-    /** Add Music and React to a brush's settings */
+    // ------------------------------------------------------------ settings (Audio panel > This brush)
+
+    /** What a brush can listen to: Beat = bass and kicks together (the default) */
+    public static final String[] LISTEN = {"Beat", "Level", "Bass", "Kick", "Snare", "Hat", "Highs"};
+    private static final java.util.Map<AlcModule, AlcMusic> ALL = new java.util.WeakHashMap<AlcModule, AlcMusic>();
+    private static final java.util.prefs.Preferences ROOT = java.util.prefs.Preferences.userRoot().node("org/alchemy/music");
+    private java.util.prefs.Preferences prefs;
+    private int listen = 0;
+    private int swellAmt = 50, rippleAmt = 50;
+
+    /** The music settings of a brush, or null if it has none */
+    public static synchronized AlcMusic of(AlcModule m) {
+        return m == null ? null : ALL.get(m);
+    }
+
+    /** Called by the brush when it builds its settings: registers it and starts listening */
     public void addTo(AlcToolBarSubSection section) {
+        synchronized (AlcMusic.class) {
+            ALL.put(owner, this);
+        }
+        if (prefs == null) {
+            prefs = ROOT.node(owner.getClass().getSimpleName());
+            on = prefs.getBoolean("on", true);
+            react = prefs.getInt("react", 50);
+            listen = Math.max(0, Math.min(LISTEN.length - 1, prefs.getInt("listen", 0)));
+            swellAmt = prefs.getInt("swell", 50);
+            rippleAmt = prefs.getInt("ripple", 50);
+        }
         audio.use();
         startLive();
-        section.add(AlcSubControls.toggle("Music", "Let the Audio input move your strokes", on, new AlcSubControls.Setter() {
-
-            public void set(int v) {
-                on = v == 1;
-                if (on) {
-                    audio.use();
-                }
-            }
-        }));
-        section.add(AlcSubControls.slider("React", "How strongly the strokes move with the music", 0, 100, react, new AlcSubControls.Setter() {
-
-            public void set(int v) {
-                react = v;
-            }
-        }));
+        // the controls themselves live in the Audio panel (This brush), not in the brush's settings
     }
+
+    public boolean isOn() {
+        return on;
+    }
+
+    public void setOn(boolean v) {
+        on = v;
+        if (on) {
+            audio.use();
+        }
+        put("on", v ? 1 : 0);
+    }
+
+    public int getReact() {
+        return react;
+    }
+
+    public void setReact(int v) {
+        react = v;
+        put("react", v);
+    }
+
+    public int getListen() {
+        return listen;
+    }
+
+    public void setListen(int v) {
+        listen = v;
+        put("listen", v);
+    }
+
+    public int getSwell() {
+        return swellAmt;
+    }
+
+    public void setSwell(int v) {
+        swellAmt = v;
+        put("swell", v);
+    }
+
+    public int getRipple() {
+        return rippleAmt;
+    }
+
+    public void setRipple(int v) {
+        rippleAmt = v;
+        put("ripple", v);
+    }
+
+    private void put(String k, int v) {
+        if (prefs != null) {
+            if (k.equals("on")) {
+                prefs.putBoolean(k, v == 1);
+            } else {
+                prefs.putInt(k, v);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ values
 
     /** 0..1, how much the music counts (0 when Music is off) */
     public float amount() {
@@ -239,27 +311,48 @@ public final class AlcMusic {
         return on ? audio.getLevel() : 0f;
     }
 
-    /** A flash after each kick, 1 falling to 0 in about half a second */
+    private static float pulse(long ms, double decay) {
+        return ms > 2000 ? 0 : (float) Math.exp(-ms / decay);
+    }
+
+    /** A flash after each hit of the band this brush listens to (kicks for Beat, Level, Bass, Highs) */
     public float kickPulse() {
         if (!on) {
             return 0;
         }
-        long ms = audio.msSinceBeat();
-        return ms > 2000 ? 0 : (float) Math.exp(-ms / 140.0);
+        switch (listen) {
+            case 4: return pulse(audio.msSinceSnare(), 140);
+            case 5: return pulse(audio.msSinceHat(), 90);
+            default: return pulse(audio.msSinceBeat(), 140);
+        }
     }
 
-    /** Multiply a size by this: 1 with no music, up to about 1 + 2.7 x React on a loud kick */
+    /** How hard the listened band is driving now, 0..1 */
+    public float drive() {
+        if (!on) {
+            return 0;
+        }
+        switch (listen) {
+            case 1: return audio.getLevel();
+            case 2: return audio.getBass();
+            case 3: case 4: case 5: return kickPulse();
+            case 6: return audio.getHigh();
+            default: return (1.5f * audio.getBass() + 1.2f * kickPulse()) / 2.7f;
+        }
+    }
+
+    /** Multiply a size by this: 1 with no music, up to about 1 + 2.7 x React on a loud hit */
     public float swell() {
         float r = amount();
         if (r <= 0) {
             return 1f;
         }
-        return 1f + r * (1.5f * audio.getBass() + 1.2f * kickPulse());
+        return 1f + r * 2.7f * drive() * (swellAmt / 50f);
     }
 
-    /** true once for every new kick since the last call */
+    /** true once for every new hit of the listened drum (kicks unless Snare or Hat) since the last call */
     public boolean kick() {
-        int k = audio.getKickCount();
+        int k = listen == 4 ? audio.getSnareCount() + 1000000 : listen == 5 ? audio.getHatCount() + 2000000 : audio.getKickCount();
         boolean hit = k != lastKick;
         lastKick = k;
         return hit && on;
@@ -289,7 +382,7 @@ public final class AlcMusic {
         if (len < 0.001f) {
             return new Point2D.Float(x, y);
         }
-        float off = wobble() * 30f * r * (1f + kickPulse());
+        float off = wobble() * 30f * r * (1f + kickPulse()) * (rippleAmt / 50f);
         return new Point2D.Float(x - dy / len * off, y + dx / len * off);
     }
 }
