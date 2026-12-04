@@ -51,6 +51,9 @@ public class SpinShapes extends AlcModule implements AlcConstants {
     private boolean ownCentre = false;
     private int lightness = 40;                  // outline: % of the way to white
     private int thickness = 3;                   // outline width, px
+    private int straighten = 0;                  // 0 = as drawn .. 100 = straight runs at 0/45/90 degrees
+    private int corner = 24;                     // how far the hand strays before a straight run turns
+    private final List<float[]> raw = new ArrayList<float[]>();
     private boolean settingPivot = false;
     private Point pivot;                         // null = centre of the canvas
 
@@ -131,13 +134,20 @@ public class SpinShapes extends AlcModule implements AlcConstants {
         canvas.createShapes.add(shape);
         canvas.redraw();
         oldP = p;
+        raw.clear();
+        raw.add(new float[]{p.x, p.y});
     }
 
     @Override
     public void mouseDragged(MouseEvent e) {
         if (oldP != null && canvas.hasCreateShapes()) {
             Point p = e.getPoint();
-            canvas.getCurrentCreateShape().curveTo(p);
+            raw.add(new float[]{p.x, p.y});
+            if (straighten > 0) {
+                canvas.getCurrentCreateShape().setPath(straightened());
+            } else {
+                canvas.getCurrentCreateShape().curveTo(p);
+            }
             canvas.redraw();
             oldP = p;
         }
@@ -204,6 +214,136 @@ public class SpinShapes extends AlcModule implements AlcConstants {
             timer.start();
         }
         canvas.redraw();
+    }
+
+    // ------------------------------------------------------------ straighten
+
+    /** The hand line blended toward straight runs at 0/45/90 degrees by the Straighten amount */
+    private GeneralPath straightened() {
+        List<float[]> pts = resample(raw, 3f);
+        GeneralPath out = new GeneralPath();
+        if (pts.size() < 2) {
+            float[] a = raw.get(0);
+            out.moveTo(a[0], a[1]);
+            return out;
+        }
+        List<float[]> runs = octilinear(pts, corner);
+        float k = straighten / 100f;
+        float[] lenA = lengths(pts), lenB = lengths(runs);
+        float totA = lenA[lenA.length - 1], totB = lenB[lenB.length - 1];
+        int j = 0;
+        for (int i = 0; i < pts.size(); i++) {
+            float[] a = pts.get(i);
+            // the point the same share of the way along the straight runs
+            float want = totA <= 0 ? 0 : lenA[i] / totA * totB;
+            while (j < runs.size() - 2 && lenB[j + 1] < want) {
+                j++;
+            }
+            float[] b0 = runs.get(j), b1 = runs.get(Math.min(j + 1, runs.size() - 1));
+            float seg = lenB[Math.min(j + 1, runs.size() - 1)] - lenB[j];
+            float u = seg <= 0 ? 0 : Math.max(0, Math.min(1, (want - lenB[j]) / seg));
+            float bx = b0[0] + (b1[0] - b0[0]) * u, by = b0[1] + (b1[1] - b0[1]) * u;
+            float x = a[0] + (bx - a[0]) * k, y = a[1] + (by - a[1]) * k;
+            if (i == 0) {
+                out.moveTo(x, y);
+            } else {
+                out.lineTo(x, y);
+            }
+        }
+        return out;
+    }
+
+    private static float[] lengths(List<float[]> pts) {
+        float[] l = new float[pts.size()];
+        for (int i = 1; i < pts.size(); i++) {
+            float[] a = pts.get(i - 1), b = pts.get(i);
+            l[i] = l[i - 1] + (float) Math.hypot(b[0] - a[0], b[1] - a[1]);
+        }
+        return l;
+    }
+
+    /** Evenly spaced points along the hand line */
+    private static List<float[]> resample(List<float[]> in, float step) {
+        List<float[]> out = new ArrayList<float[]>();
+        float[] prev = in.get(0);
+        out.add(prev);
+        float carry = 0;
+        for (int i = 1; i < in.size(); i++) {
+            float[] b = in.get(i);
+            float dx = b[0] - prev[0], dy = b[1] - prev[1];
+            float d = (float) Math.hypot(dx, dy);
+            float t = step - carry;
+            while (t <= d) {
+                out.add(new float[]{prev[0] + dx * t / d, prev[1] + dy * t / d});
+                t += step;
+            }
+            carry = d - (t - step);
+            prev = b;
+        }
+        float[] last = in.get(in.size() - 1);
+        float[] o = out.get(out.size() - 1);
+        if (o[0] != last[0] || o[1] != last[1]) {
+            out.add(last);
+        }
+        return out;
+    }
+
+    private static final double[][] DIRS = new double[8][];
+
+    static {
+        for (int d = 0; d < 8; d++) {
+            double a = d * Math.PI / 4;
+            DIRS[d] = new double[]{Math.cos(a), Math.sin(a)};
+        }
+    }
+
+    private static int dirOf(double dx, double dy) {
+        int d = (int) Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
+        return ((d % 8) + 8) % 8;
+    }
+
+    /** The hand line as straight runs at 0/45/90 degrees: a run turns when the hand strays more than snap */
+    private static List<float[]> octilinear(List<float[]> pts, float snap) {
+        List<float[]> out = new ArrayList<float[]>();
+        float[] anchor = pts.get(0);
+        out.add(anchor);
+        int dir = -1;
+        float minRun = Math.max(4, snap * 0.5f);
+        for (int i = 1; i < pts.size(); i++) {
+            float[] p = pts.get(i);
+            double vx = p[0] - anchor[0], vy = p[1] - anchor[1];
+            double len = Math.hypot(vx, vy);
+            if (len < minRun) {
+                continue;
+            }
+            if (dir < 0) {
+                dir = dirOf(vx, vy);
+                continue;
+            }
+            double along = vx * DIRS[dir][0] + vy * DIRS[dir][1];
+            double side = Math.abs(vx * DIRS[dir][1] - vy * DIRS[dir][0]);
+            if (side > snap || along < -snap * 0.5) {
+                // end this run where the hand left it, start a new one toward the hand
+                along = Math.max(0, along);
+                float[] c = new float[]{(float) (anchor[0] + DIRS[dir][0] * along), (float) (anchor[1] + DIRS[dir][1] * along)};
+                if (along > 0.5) {
+                    out.add(c);
+                    anchor = c;
+                }
+                int nd = dirOf(p[0] - anchor[0], p[1] - anchor[1]);
+                dir = nd;
+            }
+        }
+        float[] p = pts.get(pts.size() - 1);
+        if (dir < 0) {
+            dir = dirOf(p[0] - anchor[0], p[1] - anchor[1]);
+        }
+        double along = Math.max(0, (p[0] - anchor[0]) * DIRS[dir][0] + (p[1] - anchor[1]) * DIRS[dir][1]);
+        out.add(new float[]{(float) (anchor[0] + DIRS[dir][0] * along), (float) (anchor[1] + DIRS[dir][1] * along)});
+        if (out.size() < 2) {
+            out.add(p);
+        }
+        return out;
     }
 
     private Point pivot() {
@@ -368,6 +508,26 @@ public class SpinShapes extends AlcModule implements AlcConstants {
             }
         });
         subToolBarSection.add(stepButton);
+
+        final AlcSubSlider straightSlider = new AlcSubSlider("Straighten", 0, 100, straighten);
+        straightSlider.setToolTipText("0: your line as drawn. 100: straight runs at 0, 45 and 90 degrees with crisp corners. In between: a blend");
+        straightSlider.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                straighten = straightSlider.getValue();
+            }
+        });
+        subToolBarSection.add(straightSlider);
+
+        final AlcSubSlider cornerSlider = new AlcSubSlider("Corner", 6, 100, corner);
+        cornerSlider.setToolTipText("How far your hand strays before a straight run turns: low = many short runs, high = long clean runs");
+        cornerSlider.addChangeListener(new ChangeListener() {
+
+            public void stateChanged(ChangeEvent e) {
+                corner = cornerSlider.getValue();
+            }
+        });
+        subToolBarSection.add(cornerSlider);
 
         final AlcSubSlider minSlider = new AlcSubSlider("Min Spin", 0, 360, minSpin);
         final AlcSubSlider maxSlider = new AlcSubSlider("Max Spin", 0, 720, maxSpin);
