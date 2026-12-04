@@ -106,6 +106,7 @@ public class SpinShapes extends AlcModule implements AlcConstants {
         });
         createSubToolBarSection();
         toolBar.addSubToolBarSection(subToolBarSection);
+        showPivot();
         timer = new Timer(16, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
@@ -121,11 +122,69 @@ public class SpinShapes extends AlcModule implements AlcConstants {
     @Override
     protected void reselect() {
         toolBar.addSubToolBarSection(subToolBarSection);
+        showPivot();
+    }
+
+    @Override
+    protected void deselect() {
+        hidePivot();
+    }
+
+    // ------------------------------------------------------------ the pivot marker (on screen only, never in Spout)
+
+    private AlcShape pivotMark;
+
+    private void showPivot() {
+        hidePivot();
+        if (ownCentre || canvas == null) {
+            return;
+        }
+        Point p = pivot();
+        GeneralPath g = new GeneralPath();
+        g.append(new java.awt.geom.Ellipse2D.Float(p.x - 9, p.y - 9, 18, 18), false);
+        g.moveTo(p.x - 16, p.y);
+        g.lineTo(p.x - 4, p.y);
+        g.moveTo(p.x + 4, p.y);
+        g.lineTo(p.x + 16, p.y);
+        g.moveTo(p.x, p.y - 16);
+        g.lineTo(p.x, p.y - 4);
+        g.moveTo(p.x, p.y + 4);
+        g.lineTo(p.x, p.y + 16);
+        pivotMark = new AlcShape(g, new Color(221, 182, 92), 220, STYLE_STROKE, 2f);
+        canvas.guideShapes.add(pivotMark);
+        canvas.redraw();
+    }
+
+    private void hidePivot() {
+        if (pivotMark != null && canvas != null) {
+            canvas.guideShapes.remove(pivotMark);
+            pivotMark = null;
+            canvas.redraw();
+        }
+    }
+
+    private void setPivot(Point p) {
+        pivot = p;
+        settingPivot = false;
+        if (pivotButton != null) {
+            pivotButton.setText(p == null ? "Set Pivot" : "Set Pivot (" + p.x + ", " + p.y + ")");
+        }
+        showPivot();
     }
 
     @Override
     protected void cleared() {
         spinners.clear();
+        if (pivotMark != null) {
+            // Clear also wipes the guides: put the pivot cross back
+            pivotMark = null;
+            javax.swing.SwingUtilities.invokeLater(new Runnable() {
+
+                public void run() {
+                    showPivot();
+                }
+            });
+        }
     }
 
     // ------------------------------------------------------------ drawing
@@ -134,9 +193,7 @@ public class SpinShapes extends AlcModule implements AlcConstants {
     public void mousePressed(MouseEvent e) {
         Point p = e.getPoint();
         if (settingPivot) {
-            pivot = p;
-            settingPivot = false;
-            pivotButton.setText("Set Pivot (" + p.x + ", " + p.y + ")");
+            setPivot(p);
             return;
         }
         AlcShape shape = new AlcShape(p);
@@ -738,7 +795,7 @@ public class SpinShapes extends AlcModule implements AlcConstants {
         subToolBarSection.add(bothButton);
 
         pivotButton = new AlcSubButton("Set Pivot", null);
-        pivotButton.setToolTipText("Then click on the canvas: new strokes spin around that point (until set, the centre)");
+        pivotButton.setToolTipText("Press, then click on the canvas: the strokes you draw next spin around that point (the gold cross; it only shows on screen, not in Spout)");
         pivotButton.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
@@ -748,12 +805,23 @@ public class SpinShapes extends AlcModule implements AlcConstants {
         });
         subToolBarSection.add(pivotButton);
 
+        AlcSubButton centreButton = new AlcSubButton("Centre Pivot", null);
+        centreButton.setToolTipText("Put the pivot back in the middle of the canvas");
+        centreButton.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                setPivot(null);
+            }
+        });
+        subToolBarSection.add(centreButton);
+
         final AlcSubToggleButton ownButton = new AlcSubToggleButton("Own Centre", null);
         ownButton.setToolTipText("On: each stroke spins around its own centre instead of the pivot");
         ownButton.addActionListener(new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
                 ownCentre = ownButton.isSelected();
+                showPivot();
             }
         });
         subToolBarSection.add(ownButton);
