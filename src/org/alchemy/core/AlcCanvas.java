@@ -2050,6 +2050,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         penDown = true;
         // Hide the toolbar when clicking on the canvas
         if (!AlcAutoDraw.get().isReplaying() && !Alchemy.preferences.paletteAttached && Alchemy.toolBar.isToolBarVisible() &&
+                !Alchemy.toolBar.isPinned() &&
                 !Alchemy.preferences.simpleToolBar && event.getY() >= Alchemy.toolBar.getTotalHeight()) {
             Alchemy.toolBar.setToolBarVisible(false);
         }

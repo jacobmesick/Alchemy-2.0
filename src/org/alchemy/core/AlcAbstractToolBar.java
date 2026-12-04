@@ -80,6 +80,15 @@ public abstract class AlcAbstractToolBar extends JPanel implements AlcConstants 
     void canvasPressed(int y) {
     }
 
+    /** Kinseam: are the top toolbar and the colour bar kept open? */
+    boolean isPinned() {
+        return false;
+    }
+
+    /** Kinseam: keep the toolbars open (true) or let them hide when the pen moves away */
+    void setPinned(boolean pinned) {
+    }
+
     /** Kinseam: is the colour bar showing? */
     boolean isColorBarVisible() {
         return false;

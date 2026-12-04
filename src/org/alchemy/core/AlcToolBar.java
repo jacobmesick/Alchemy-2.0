@@ -58,6 +58,29 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     /** Kinseam: the colour palette as its own bar along the bottom of the window */
     private JPanel colorBar;
     private boolean colorBarVisible, colorBarKeyedOn;
+    /** Kinseam: keep the top toolbar and the colour bar open (View > Keep Toolbars Open) */
+    private static final java.util.prefs.Preferences UI_PREFS = java.util.prefs.Preferences.userRoot().node("org/alchemy/ui");
+    private boolean pinned = UI_PREFS.getBoolean("pinToolbars", true);
+
+    @Override
+    boolean isPinned() {
+        return pinned && !Alchemy.preferences.paletteAttached;
+    }
+
+    @Override
+    void setPinned(boolean p) {
+        pinned = p;
+        UI_PREFS.putBoolean("pinToolbars", p);
+        toolBarKeyedOn = false;
+        setToolBarVisible(p);
+        setColorBarVisible(p);
+        updateCanvasEvents();
+    }
+
+    /** The canvas takes the pen unless a bar that comes and goes is in the way */
+    private void updateCanvasEvents() {
+        Alchemy.canvas.setEvents(isPinned() || (!toolBarVisible && !colorBarVisible));
+    }
     /** Kinseam: Style, Over and Line Weight - lent to the Brushes panel while it is open */
     private JPanel mainTools;
     private JComponent[] commonControls;
@@ -131,8 +154,14 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
     private void layoutColorBar() {
         java.awt.Container p = colorBar.getParent();
         if (p != null) {
-            colorBar.setBounds(0, p.getHeight() - colorBarHeight(), p.getWidth(), colorBarHeight());
-            colorBar.revalidate();
+            java.awt.Rectangle nb = new java.awt.Rectangle(0, p.getHeight() - colorBarHeight(), p.getWidth(), colorBarHeight());
+            if (!nb.equals(colorBar.getBounds())) {
+                colorBar.setBounds(nb);
+                colorBar.validate();
+                // the colour square and swatches draw at their real size once the bar has one
+                colorButton.refresh();
+                swatchColorButton.refresh();
+            }
         }
     }
 
@@ -150,7 +179,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
             Alchemy.canvas.restoreCursor();
         }
         colorBar.setVisible(visible);
-        Alchemy.canvas.setEvents(!visible && !toolBarVisible);
+        updateCanvasEvents();
     }
 
     @Override
@@ -162,6 +191,8 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         int h = p.getHeight();
         if (y > h - 10) {
             setColorBarVisible(true);
+        } else if (isPinned()) {
+            return;   // kept open: never hides by itself
         } else if (colorBarVisible && y < h - colorBarHeight() - 5 && !colorBarKeyedOn
                 && !colorButton.isPopupVisible() && !swatchMenuButton.isPopupVisible()) {
             setColorBarVisible(false);
@@ -170,6 +201,9 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
 
     @Override
     void canvasPressed(int y) {
+        if (isPinned()) {
+            return;
+        }
         java.awt.Container p = colorBar.getParent();
         if (colorBarVisible && p != null && y < p.getHeight() - colorBarHeight()) {
             setColorBarVisible(false);
@@ -352,7 +386,10 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         this.windowSize = new Dimension(Alchemy.window.getWindowSize().width, mainToolBar.getHeight());
 
         // Turn off the visibility until the mouse enters the top of the screen
-        setToolBarVisible(false);
+        // (Kinseam: unless the toolbars are kept open)
+        setToolBarVisible(isPinned());
+        setColorBarVisible(isPinned());
+        updateCanvasEvents();
     }
     
     private AlcToolBarMain loadSwatchBar(){
@@ -1469,6 +1506,13 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
      */
     @Override
     void toggleToolBar( int y, boolean startTimer) {
+        if (isPinned()) {
+            // kept open: the pen at the top edge only brings it back after Space hid it
+            if (y < 10 && !toolBarVisible) {
+                setToolBarVisible(true);
+            }
+            return;
+        }
         if (y < 10) {
             // Show the toolbar
             setToolBarVisible(true);
@@ -1505,7 +1549,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
         if (visible != toolBarVisible) {
             this.setVisible(visible);
             toolBarVisible = visible;
-            Alchemy.canvas.setEvents(!visible && !colorBarVisible);
+            updateCanvasEvents();
             if (!visible) {
                 // Be sure to set the cursor back to the cross hair
                 Alchemy.canvas.restoreCursor();
@@ -1784,7 +1828,7 @@ public class AlcToolBar extends AlcAbstractToolBar implements AlcConstants{
             toolBarTimer = new javax.swing.Timer(1000, new ActionListener() {
 
                 public void actionPerformed(ActionEvent e) {
-                    if (!insideToolBar) {
+                    if (!insideToolBar && !isPinned()) {
                         if (isPopupMenusVisible()) {
                             if (!colorButton.isInside() && !createButton.isInside() && !affectButton.isInside()) {
                                 //System.out.println("Timer setting visibility");

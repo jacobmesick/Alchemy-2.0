@@ -269,6 +269,19 @@ class AlcMenuBar extends JMenuBar implements AlcConstants {
         transparentItem.setup(transparentTitle, transparentKey);
         viewMenu.add(transparentItem);
 
+        // Kinseam: keep the top toolbar and the bottom colour bar on screen
+        final AlcCheckBoxMenuItem pinItem = new AlcCheckBoxMenuItem();
+        pinItem.setAction(new AbstractAction() {
+
+            public void actionPerformed(ActionEvent e) {
+                Alchemy.toolBar.setPinned(pinItem.isSelected());
+            }
+        });
+        pinItem.setup("Keep Toolbars Open");
+        pinItem.setToolTipText("On: the top toolbar and the colour bar stay on screen. Off: they hide until the pen reaches the top or bottom edge.");
+        pinItem.setSelected(Alchemy.toolBar.isPinned());
+        viewMenu.add(pinItem);
+
         viewMenu.add(new JSeparator());
 
         // Load Background Image
