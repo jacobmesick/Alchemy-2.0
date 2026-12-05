@@ -30,8 +30,20 @@ import javax.swing.*;
 public class AlcSubComboBox extends JPanel implements AlcConstants {
 
     private JComboBox comboBox;
+    private final String title;
+
+    /** Kinseam: the label, so the Audio panel can find this control */
+    public String getTitle() {
+        return title;
+    }
+
+    /** Kinseam: the list itself, so another view can share its items and selection */
+    JComboBox getComboBox() {
+        return comboBox;
+    }
 
     public AlcSubComboBox(String name) {
+        this.title = name;
 
         // Top Left Bottom Right
         this.setBorder(BorderFactory.createEmptyBorder(0, 2, 0, 2));

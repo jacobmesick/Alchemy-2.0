@@ -550,12 +550,17 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
 
     private void showBrush(AlcModule m) {
         shownBrush = m;
+        unbindMirrors();
         brushBox.removeAll();
         brushName.setText(m == null ? " " : m.getName());
         final AlcMusic mu = AlcMusic.of(m);
         if (mu == null) {
-            JLabel l = dim("<html>This brush's audio settings are still in the Brushes panel for now.</html>");
-            brushBox.add(left(l));
+            // Kinseam: brushes with their own audio settings - show those controls here,
+            // kept in step with the same controls in the Brushes panel
+            if (!showOwnAudio(m)) {
+                JLabel l = dim("<html>This brush doesn't react to the music.</html>");
+                brushBox.add(left(l));
+            }
         } else {
             final JCheckBox music = new JCheckBox("Music (the strokes move with the audio)", mu.isOn());
             music.setFont(FONT_SMALL);
@@ -647,6 +652,179 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
         }
         brushBox.revalidate();
         brushBox.repaint();
+    }
+
+    // ------------------------------------------------ this brush: its own audio controls
+
+    /** Undo the links between the shown mirrors and the brush's own controls */
+    private final java.util.List<Runnable> unbinders = new java.util.ArrayList<Runnable>();
+
+    private void unbindMirrors() {
+        for (Runnable r : unbinders) {
+            r.run();
+        }
+        unbinders.clear();
+    }
+
+    /**
+     * Show the brush's own music controls (listed in AlcAudioMap). Each one here moves
+     * the brush's control in the Brushes panel, and follows it when that one moves, so
+     * MIDI mapping, presets and the brush itself see a single setting.
+     * @return false if the brush has no music controls
+     */
+    private boolean showOwnAudio(AlcModule m) {
+        AlcAudioMap.Entry entry = AlcAudioMap.of(m);
+        AlcToolBarSubSection section = AlcToolBarSubSection.forModule(m);
+        if (entry == null || section == null) {
+            return false;
+        }
+        Component[] controls = section.getControls();
+        int shown = 0;
+        for (String name : entry.main) {
+            if (mirror(brushBox, find(controls, name))) {
+                shown++;
+            }
+        }
+        final JPanel more = new JPanel();
+        more.setLayout(new BoxLayout(more, BoxLayout.PAGE_AXIS));
+        more.setOpaque(false);
+        int extra = 0;
+        for (String name : entry.more) {
+            if (mirror(more, find(controls, name))) {
+                extra++;
+            }
+        }
+        if (extra > 0) {
+            final JCheckBox moreBox = new JCheckBox("More", PREFS.getBoolean("more", false));
+            moreBox.setFont(FONT_SMALL);
+            moreBox.setOpaque(false);
+            moreBox.setForeground(AlcTheme.textDim());
+            moreBox.setToolTipText("Show this brush's finer music settings");
+            more.setVisible(moreBox.isSelected());
+            moreBox.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    PREFS.putBoolean("more", moreBox.isSelected());
+                    more.setVisible(moreBox.isSelected());
+                    brushBox.revalidate();
+                }
+            });
+            brushBox.add(left(moreBox));
+            brushBox.add(full(more));
+        }
+        if (shown + extra > 0) {
+            brushBox.add(gap(4));
+            brushBox.add(left(dim("<html>The rest of this brush's settings are in the Brushes panel.</html>")));
+        }
+        return shown + extra > 0;
+    }
+
+    private static Component find(Component[] controls, String name) {
+        for (Component c : controls) {
+            if (AlcAudioMap.matches(c, name)) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    /** Add a control here that drives (and follows) the brush's own control */
+    private boolean mirror(JPanel to, Component c) {
+        if (c instanceof AlcSubSlider) {
+            final AlcSubSlider orig = (AlcSubSlider) c;
+            final String name = orig.getTitle();
+            final JLabel l = dim(name + " " + orig.getValue());
+            final JSlider s = slider(orig.getMin(), orig.getMax(), orig.getValue());
+            s.setToolTipText(orig.getToolTipText());
+            final boolean[] busy = {false};
+            s.addChangeListener(new ChangeListener() {
+
+                public void stateChanged(ChangeEvent e) {
+                    l.setText(name + " " + s.getValue());
+                    if (!busy[0] && orig.getValue() != s.getValue()) {
+                        busy[0] = true;
+                        orig.setValue(s.getValue());
+                        busy[0] = false;
+                    }
+                }
+            });
+            final ChangeListener follow = new ChangeListener() {
+
+                public void stateChanged(ChangeEvent e) {
+                    if (!busy[0] && s.getValue() != orig.getValue()) {
+                        busy[0] = true;
+                        s.setValue(orig.getValue());
+                        busy[0] = false;
+                    }
+                }
+            };
+            orig.addChangeListener(follow);
+            unbinders.add(new Runnable() {
+
+                public void run() {
+                    orig.removeChangeListener(follow);
+                }
+            });
+            to.add(left(l));
+            to.add(full(s));
+            return true;
+        }
+        if (c instanceof AlcSubToggleButton) {
+            final AlcSubToggleButton orig = (AlcSubToggleButton) c;
+            final JCheckBox box = new JCheckBox(orig.getText(), orig.isSelected());
+            box.setFont(FONT_SMALL);
+            box.setOpaque(false);
+            box.setForeground(AlcTheme.text());
+            box.setToolTipText(orig.getToolTipText());
+            box.addActionListener(new ActionListener() {
+
+                public void actionPerformed(ActionEvent e) {
+                    if (orig.isSelected() != box.isSelected()) {
+                        // a click, so the brush hears about it exactly as from its own button
+                        orig.doClick(0);
+                    }
+                    box.setSelected(orig.isSelected());
+                }
+            });
+            final java.awt.event.ItemListener follow = new java.awt.event.ItemListener() {
+
+                public void itemStateChanged(java.awt.event.ItemEvent e) {
+                    box.setSelected(orig.isSelected());
+                }
+            };
+            orig.addItemListener(follow);
+            unbinders.add(new Runnable() {
+
+                public void run() {
+                    orig.removeItemListener(follow);
+                }
+            });
+            to.add(left(box));
+            return true;
+        }
+        if (c instanceof AlcSubComboBox) {
+            AlcSubComboBox orig = (AlcSubComboBox) c;
+            // the same list and selection as the brush's own: choosing here is choosing there
+            JComboBox own = orig.getComboBox();
+            final JComboBox box = new JComboBox(own.getModel());
+            unbinders.add(new Runnable() {
+
+                public void run() {
+                    box.setModel(new DefaultComboBoxModel());   // let go of the brush's list
+                }
+            });
+            box.setFont(FONT_SMALL);
+            box.setToolTipText(orig.getToolTipText());
+            JPanel row = new JPanel(new BorderLayout(6, 0));
+            row.setOpaque(false);
+            row.add(dim(orig.getTitle()), BorderLayout.WEST);
+            row.add(box, BorderLayout.CENTER);
+            to.add(gap(2));
+            to.add(full(row));
+            to.add(gap(2));
+            return true;
+        }
+        return false;
     }
 
     private void addSlider(JPanel to, final String name, String tip, int value, final AlcSubControls.Setter setter) {
