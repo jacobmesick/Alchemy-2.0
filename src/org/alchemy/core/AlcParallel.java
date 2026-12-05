@@ -197,6 +197,10 @@ public final class AlcParallel implements AlcConstants {
 
     /** One stroke, exactly as the canvas draws it */
     static void drawShape(Graphics2D g, AlcShape s) {
+        // Kinseam fast dots: stamp pre-drawn dots instead of filling thousands of tiny outlines
+        if (s.dots != null && s.style != STYLE_STROKE && AlcDotSprites.draw(g, s)) {
+            return;
+        }
         g.setPaint(s.getPaint());
         if (s.style == STYLE_STROKE) {
             g.setStroke(new BasicStroke(s.lineWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_BEVEL));

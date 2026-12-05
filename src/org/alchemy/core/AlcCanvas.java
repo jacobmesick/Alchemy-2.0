@@ -320,11 +320,17 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
         }
 
+        // Kinseam: in layer mode the strokes (committed + live) are composed once into
+        // the shared stroke frame, which the screen shows and Spout sends as is
+        java.awt.image.BufferedImage sf = (!drawUnder && layerMode() && !Alchemy.window.isTransparent()) ? strokeFrame() : null;
+        if (sf != null) {
+            g2.drawImage(sf, 0, 0, null);
+        }
         // Draw the flattened buffImage
-        if (canvasImage != null && !drawUnder) {
+        if (sf == null && canvasImage != null && !drawUnder) {
             g2.drawImage(canvasImage, 0, 0, null);
         }
-        if (redraw) {
+        if (sf == null && redraw) {
             // Draw the create, affect, and guide lists
             for (int j = 0; j < activeShapeList.length; j++) {
                 for (int i = 0; i < activeShapeList[j].size(); i++) {
@@ -389,6 +395,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      *                  or just add the new shape to the existing buffer image
      */
     public void redraw(boolean fullRedraw) {
+        frameSerial++;
         if (fullRedraw) {
             fullRedraws++;
             if (!useBase) {
@@ -651,6 +658,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         guideShapes.clear();
 
         this.canvasImage = null;
+        frameSerial++;
         if (imageDisplay && image != null) {
             canvasImage = renderCanvas(true);
         }
@@ -1546,6 +1554,88 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         return canvasImage;
     }
 
+    // ---------------------------------------------- Kinseam shared stroke frame
+    /** Goes up whenever anything that can change the picture happens (renders, redraws, clears) */
+    volatile int frameSerial = 0;
+    private java.awt.image.BufferedImage strokeFrame;
+    private int[] strokeFramePixels;
+    private int strokeFrameSerial = -1;
+
+    /** Changes whenever the picture may have changed: outputs use it to skip identical frames */
+    public int getFrameSerial() {
+        return frameSerial;
+    }
+
+    /**
+     * Layer mode only: the committed strokes plus the shapes being drawn right now,
+     * composed once into one transparent (premultiplied) image. The screen paints it
+     * over the background and Spout sends its pixels directly, so nothing is drawn
+     * twice. Rebuilt only when something changed. Returns null outside layer mode.
+     */
+    java.awt.image.BufferedImage strokeFrame() {
+        if (!layerMode() || drawUnder) {
+            return null;
+        }
+        int w, h;
+        java.awt.image.BufferedImage base = canvasImage instanceof java.awt.image.BufferedImage
+                ? (java.awt.image.BufferedImage) canvasImage : null;
+        if (base != null) {
+            w = base.getWidth();
+            h = base.getHeight();
+        } else {
+            java.awt.Rectangle r = getVisibleRect();
+            w = r.width;
+            h = r.height;
+        }
+        if (w <= 0 || h <= 0) {
+            return null;
+        }
+        boolean live = redraw && (!createShapes.isEmpty() || !affectShapes.isEmpty());
+        if (!live && base != null && base.getType() == java.awt.image.BufferedImage.TYPE_INT_ARGB_PRE) {
+            // nothing being drawn right now: the committed layer already is the frame (no copy)
+            return base;
+        }
+        boolean resized = strokeFrame == null || strokeFrame.getWidth() != w || strokeFrame.getHeight() != h;
+        if (!resized && strokeFrameSerial == frameSerial) {
+            return strokeFrame;
+        }
+        if (resized) {
+            strokeFrame = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB_PRE);
+            strokeFramePixels = ((java.awt.image.DataBufferInt) strokeFrame.getRaster().getDataBuffer()).getData();
+        }
+        strokeFrameSerial = frameSerial;
+        // 1. the committed strokes: a straight copy when the formats match
+        if (base != null && base.getType() == java.awt.image.BufferedImage.TYPE_INT_ARGB_PRE
+                && base.getRaster().getDataBuffer() instanceof java.awt.image.DataBufferInt
+                && base.getRaster().getSampleModelTranslateX() == 0 && base.getRaster().getSampleModelTranslateY() == 0) {
+            int[] src = ((java.awt.image.DataBufferInt) base.getRaster().getDataBuffer()).getData();
+            System.arraycopy(src, 0, strokeFramePixels, 0, Math.min(src.length, strokeFramePixels.length));
+        } else {
+            Graphics2D g = strokeFrame.createGraphics();
+            g.setComposite(java.awt.AlphaComposite.Src);
+            if (canvasImage != null) {
+                g.drawImage(canvasImage, 0, 0, null);
+            } else {
+                g.setColor(new Color(0, 0, 0, 0));
+                g.fillRect(0, 0, w, h);
+            }
+            g.dispose();
+        }
+        // 2. the shapes being drawn right now
+        if (live) {
+            Graphics2D g = strokeFrame.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                    smoothing ? RenderingHints.VALUE_ANTIALIAS_ON : RenderingHints.VALUE_ANTIALIAS_OFF);
+            for (int j = 0; j < activeShapeList.length; j++) {
+                for (int i = 0; i < activeShapeList[j].size(); i++) {
+                    AlcParallel.drawShape(g, (AlcShape) activeShapeList[j].get(i));
+                }
+            }
+            g.dispose();
+        }
+        return strokeFrame;
+    }
+
     // ---------------------------------------------- Kinseam frame clock
     private volatile boolean frameDirty = false;
     private javax.swing.Timer frameClock;
@@ -1590,6 +1680,14 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         long ms = (System.nanoTime() - t0) / 1000000L;
         // never spend more than about half the Swing thread on rendering
         nextFrameAt = now + Math.max(1000 / maxFps, ms * 2);
+    }
+
+    /**
+     * Kinseam: true while a requested frame has not been drawn yet. Live brushes can
+     * skip rebuilding their geometry until then: it would be replaced before anyone sees it.
+     */
+    public boolean isFramePending() {
+        return frameDirty;
     }
 
     public void setMaxFps(int fps) {
@@ -1866,7 +1964,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             }
         }
         int slot = pool[0] == canvasImage ? 1 : 0;
-        pool[slot] = gc.createCompatibleImage(width, height, transparent ? Transparency.TRANSLUCENT : Transparency.OPAQUE);
+        // Kinseam: the transparent stroke layer is premultiplied ARGB on every OS - the fastest
+        // format to blend into, and the one Spout sends without converting
+        pool[slot] = transparent
+                ? new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_ARGB_PRE)
+                : gc.createCompatibleImage(width, height, Transparency.OPAQUE);
         return pool[slot];
     }
 
@@ -1890,6 +1992,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * @return
      */
     Image renderCanvas(boolean vectorMode, boolean transparent, double scale, int width, int height) {
+        frameSerial++;
         if (width == -1 || height == -1) {
             // Get the canvas size with out the frame/decorations
             java.awt.Rectangle visibleRect = this.getVisibleRect();

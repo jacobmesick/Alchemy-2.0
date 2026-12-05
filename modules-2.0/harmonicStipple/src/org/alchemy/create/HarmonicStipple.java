@@ -55,6 +55,10 @@ public class HarmonicStipple extends AlcModule implements AlcConstants {
         AlcShape settledShape, grainShape;
         float[] gx, gy, gr;        // twinkling grain
         int grains;
+        // Kinseam fast dots: the settled dots, also kept as numbers
+        float[] sx = new float[256], sy = new float[256], sr = new float[256];
+        byte[] sk = new byte[256];
+        int settledN;
     }
     private final List<Patch> patches = new ArrayList<Patch>();
     private final AlcStrokeRecorder recorder = new AlcStrokeRecorder(3);
@@ -187,6 +191,7 @@ public class HarmonicStipple extends AlcModule implements AlcConstants {
             }
             p.made = p.target;
             p.settledShape.setPath(p.settled);
+            settledDots(p);
         }
         patches.add(p);
         while (patches.size() > MAX_LIVE) {
@@ -233,7 +238,25 @@ public class HarmonicStipple extends AlcModule implements AlcConstants {
             p.grains++;
         } else {
             p.settled.append(new Ellipse2D.Float(x - r, y - r, r * 2, r * 2), false);
+            if (p.settledN == p.sx.length) {
+                int m = p.settledN * 2;
+                p.sx = java.util.Arrays.copyOf(p.sx, m);
+                p.sy = java.util.Arrays.copyOf(p.sy, m);
+                p.sr = java.util.Arrays.copyOf(p.sr, m);
+                p.sk = new byte[m];   // all ELLIPSE (1)
+                java.util.Arrays.fill(p.sk, AlcDotSprites.ELLIPSE);
+            }
+            int k = p.settledN++;
+            p.sx[k] = x;
+            p.sy[k] = y;
+            p.sr[k] = r;
+            p.sk[k] = AlcDotSprites.ELLIPSE;
         }
+    }
+
+    /** Kinseam fast dots: hand the settled dots to the shape (after its path changed) */
+    private static void settledDots(Patch p) {
+        p.settledShape.setDots(p.sx, p.sy, p.sr, p.sk, p.settledN, true);
     }
 
     // ---------------------------------------------------------- Animation
@@ -273,19 +296,28 @@ public class HarmonicStipple extends AlcModule implements AlcConstants {
                     } else {
                         p.settledShape.touch();
                     }
+                    settledDots(p);
                 }
             }
             if (p.grains > 0) {
                 // twinkle: each grain shows or hides, more of them light on hats
                 float show = 0.25f + 0.6f * high + 0.4f * hat;
                 GeneralPath g = new GeneralPath();
+                float[] dx = new float[p.grains], dy = new float[p.grains], dr = new float[p.grains];
+                int n = 0;
                 for (int i = 0; i < p.grains; i++) {
                     if (random.nextFloat() < show) {
                         float r = p.gr[i];
                         g.append(new Ellipse2D.Float(p.gx[i] - r, p.gy[i] - r, r * 2, r * 2), false);
+                        dx[n] = p.gx[i];
+                        dy[n] = p.gy[i];
+                        dr[n++] = r;
                     }
                 }
                 p.grainShape.setPath(g);
+                byte[] dk = new byte[n];
+                java.util.Arrays.fill(dk, AlcDotSprites.ELLIPSE);
+                p.grainShape.setDots(dx, dy, dr, dk, n, true);
             } else if (p.made >= p.target) {
                 it.remove();   // finished and nothing twinkles
             }

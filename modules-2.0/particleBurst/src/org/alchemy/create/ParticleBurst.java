@@ -51,6 +51,7 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
         float age;
         float force;
         boolean moving = true;
+        boolean dirty;         // moved since its outline was last rebuilt
         AlcShape main, spark;
         int baseAlpha;
     }
@@ -325,7 +326,7 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
                     settle(s);
                     s.moving = false;
                 }
-                rebuild(s);
+                s.dirty = true;
                 changed = true;
             } else {
                 s.age += dt;
@@ -347,12 +348,21 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
                 int a = Math.max(0, Math.round(s.baseAlpha * (1 - t) * (1 - t)));
                 s.main.setAlpha(a);
                 s.spark.setAlpha(a);
-                rebuild(s);
+                s.dirty = true;
                 changed = true;
             }
         }
         if (!gone.isEmpty()) {
             AlcStrokeRecorder.removeShapes(gone);
+        }
+        // Kinseam: rebuild outlines only when the last frame has been drawn - the motion
+        // itself never skips, but nobody pays for outlines that are replaced unseen
+        if (!canvas.isFramePending()) {
+            for (Stroke s : live) {
+                if (s.dirty) {
+                    rebuild(s);
+                }
+            }
         }
         if (changed) {
             canvas.requestRedraw();
@@ -360,23 +370,47 @@ public class ParticleBurst extends AlcModule implements AlcConstants {
     }
 
     private void rebuild(Stroke s) {
+        s.dirty = false;
+        int nb = 0;
+        for (int i = 0; i < s.n; i++) {
+            if (s.light[i]) {
+                nb++;
+            }
+        }
+        int na = s.n - nb;
         GeneralPath a = new GeneralPath(GeneralPath.WIND_NON_ZERO, s.n * 9);
         GeneralPath b = new GeneralPath(GeneralPath.WIND_NON_ZERO, s.n * 4);
+        // Kinseam fast dots: the same discs, also handed over as dots so the canvas can stamp them
+        float[] ax = new float[na], ay = new float[na], ar = new float[na];
+        float[] bx = new float[nb], by = new float[nb], br = new float[nb];
+        int ia = 0, ib = 0;
         for (int i = 0; i < s.n; i++) {
-            disc(s.light[i] ? b : a, s.x[i], s.y[i], s.r[i]);
+            if (s.light[i]) {
+                AlcDotSprites.outline(b, AlcDotSprites.POLY, s.x[i], s.y[i], s.r[i]);
+                bx[ib] = s.x[i];
+                by[ib] = s.y[i];
+                br[ib++] = s.r[i];
+            } else {
+                AlcDotSprites.outline(a, AlcDotSprites.POLY, s.x[i], s.y[i], s.r[i]);
+                ax[ia] = s.x[i];
+                ay[ia] = s.y[i];
+                ar[ia++] = s.r[i];
+            }
         }
         s.main.setPath(a);
+        s.main.setDots(ax, ay, ar, kinds(na), na, true);
         s.spark.setPath(b);
+        s.spark.setDots(bx, by, br, kinds(nb), nb, true);
     }
 
-    /** A small polygon disc; every disc wound the same way so overlaps never cut holes */
-    private static void disc(GeneralPath p, float x, float y, float r) {
-        int sides = r < 2 ? 6 : r < 5 ? 8 : 12;
-        p.moveTo(x + r, y);
-        for (int k = 1; k < sides; k++) {
-            double a = k * Math.PI * 2 / sides;
-            p.lineTo(x + r * (float) Math.cos(a), y + r * (float) Math.sin(a));
+    private static byte[] polyKinds = new byte[0];
+
+    /** All-POLY kind array (shared, never changed: every entry is AlcDotSprites.POLY = 0) */
+    private static byte[] kinds(int n) {
+        if (polyKinds.length < n) {
+            polyKinds = new byte[Math.max(n, polyKinds.length * 2)];
         }
-        p.closePath();
+        return polyKinds;
     }
+
 }

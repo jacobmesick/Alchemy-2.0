@@ -42,6 +42,41 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
     /** Kinseam: call after changing the path in place (without setPath) */
     public void touch() {
         changes++;
+        dots = null;
+    }
+
+    /** Kinseam fast dots: the dots this shape's path is made of (see AlcDotSprites) */
+    static final class Dots {
+
+        final float[] x, y, r;
+        final byte[] kind;
+        final int n;
+        final boolean mayOverlap;
+        final GeneralPath path;
+
+        Dots(float[] x, float[] y, float[] r, byte[] kind, int n, boolean mayOverlap, GeneralPath path) {
+            this.x = x;
+            this.y = y;
+            this.r = r;
+            this.kind = kind;
+            this.n = n;
+            this.mayOverlap = mayOverlap;
+            this.path = path;
+        }
+    }
+    transient Dots dots;
+
+    /**
+     * Kinseam fast dots: tell the canvas this shape's current path is exactly these dots
+     * (outlines from AlcDotSprites.outline), so it can stamp them instead of filling the
+     * path. Call right after setPath. The arrays are kept, not copied: hand over fresh
+     * arrays (or ones you no longer change). Anything that changes the path later
+     * (setPath, transforms, appending) drops the dots and the path is filled as usual.
+     * @param mayOverlap    true if dots can overlap: then only fully opaque dots are stamped,
+     *                      so translucent overlaps keep the path's look
+     */
+    public void setDots(float[] x, float[] y, float[] r, byte[] kind, int n, boolean mayOverlap) {
+        dots = n > 0 ? new Dots(x, y, r, kind, n, mayOverlap, path) : null;
     }
 
     /** Kinseam Live Mirror: extra copies drawn through these transforms (set once, when the
@@ -261,6 +296,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param p Point to curve to
      */
     public void curveTo(Point2D.Float p) {
+        dots = null;
         if (lineSmoothing) {
 
             // Filter out repeats
@@ -313,6 +349,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param p Point to draw a line to
      */
     public void lineTo(Point2D.Float p) {
+        dots = null;
         // Filter out repeats
         if (!p.equals(lastPoint)) {
             // At the start just draw lines so smaller marks can be made
@@ -341,6 +378,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param width The width of the line
      */
     public void spineTo(Point2D.Float p, float width) {
+        dots = null;
         this.penShape = true;
         if (spine == null) {
             spine = new ArrayList<Point2D.Float>(1000);
@@ -403,6 +441,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param connect   Connect the two paths together or not
      */
     public void append(GeneralPath newPath, boolean connect) {
+        dots = null;
         this.path.append(newPath, connect);
     }
 
@@ -423,6 +462,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param p Point to draw a line to
      */
     public void moveTo(Point p) {
+        dots = null;
         path.moveTo(p.x, p.y);
     }
 
@@ -430,6 +470,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      * @param p Point to draw a line to
      */
     public void moveTo(Point2D.Float p) {
+        dots = null;
         path.moveTo(p.x, p.y);
     }
 
@@ -437,6 +478,7 @@ public class AlcShape implements AlcConstants, Cloneable, Serializable {
      *  Closes the current subpath by drawing a straight line back to the coordinates of the last moveTo
      */
     public void closePath() {
+        dots = null;
         path.closePath();
         pathClosed = true;
     }

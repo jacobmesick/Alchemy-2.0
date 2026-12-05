@@ -372,8 +372,13 @@ public class StormClouds extends AlcModule implements AlcConstants {
                 c.time += dt * (0.35f + (playing ? 0.4f + level * 1.5f : 0));
                 c.dirty = true;
             }
-            if (active || c.dirty) {
+            // Kinseam: while the last frame is still waiting to be drawn, keep the clock running
+            // but don't rebuild the outlines yet (they would be replaced unseen)
+            if ((active || c.dirty) && !canvas.isFramePending()) {
                 rebuild(c);
+                changed = true;
+            } else if (active || c.dirty) {
+                c.dirty = true;
                 changed = true;
             }
         }
@@ -520,11 +525,11 @@ public class StormClouds extends AlcModule implements AlcConstants {
             return;
         }
         int sides = r < 8 ? 10 : r < 30 ? 16 : 22;
+        float[] cs = COS[sides], sn = SIN[sides];
+        float[] nz = edgeNoise(sides, seed, z);
         for (int k = 0; k < sides; k++) {
-            double a = k * Math.PI * 2 / sides;
-            float ca = (float) Math.cos(a), sa = (float) Math.sin(a);
-            float n = noise(ca * 1.7f + seed, sa * 1.7f + seed * 0.37f, 0.5f + z) + 0.5f * noise(ca * 4f + seed, sa * 4f, 2.5f + z * 1.6f);
-            float rr = r * (1 + rough * n);
+            float ca = cs[k], sa = sn[k];
+            float rr = r * (1 + rough * nz[k]);
             float px = x + rr * ca, py = Math.min(base, y + rr * sa);
             if (k == 0) {
                 p.moveTo(px, py);
@@ -533,6 +538,53 @@ public class StormClouds extends AlcModule implements AlcConstants {
             }
         }
         p.closePath();
+    }
+
+    // Kinseam: the angles are always the same few, so their cos/sin are worked out once
+    private static final float[][] COS = new float[23][], SIN = new float[23][];
+
+    static {
+        for (int sides : new int[]{10, 16, 22}) {
+            COS[sides] = new float[sides];
+            SIN[sides] = new float[sides];
+            for (int k = 0; k < sides; k++) {
+                double a = k * Math.PI * 2 / sides;
+                COS[sides][k] = (float) Math.cos(a);
+                SIN[sides][k] = (float) Math.sin(a);
+            }
+        }
+    }
+
+    // Kinseam: the rim, body and glow of a billow use the same edge noise; remember the
+    // last few so it is worked out once per billow instead of three times
+    private static final int MEMO = 4;
+    private static final int[] memoSides = new int[MEMO];
+    private static final float[] memoSeed = new float[MEMO], memoZ = new float[MEMO];
+    private static final float[][] memoN = new float[MEMO][22];
+    private static int memoNext = 0;
+
+    static {
+        java.util.Arrays.fill(memoSides, -1);
+    }
+
+    private static float[] edgeNoise(int sides, float seed, float z) {
+        for (int i = 0; i < MEMO; i++) {
+            if (memoSides[i] == sides && memoSeed[i] == seed && memoZ[i] == z) {
+                return memoN[i];
+            }
+        }
+        int i = memoNext;
+        memoNext = (memoNext + 1) % MEMO;
+        float[] out = memoN[i];
+        float[] cs = COS[sides], sn = SIN[sides];
+        for (int k = 0; k < sides; k++) {
+            float ca = cs[k], sa = sn[k];
+            out[k] = noise(ca * 1.7f + seed, sa * 1.7f + seed * 0.37f, 0.5f + z) + 0.5f * noise(ca * 4f + seed, sa * 4f, 2.5f + z * 1.6f);
+        }
+        memoSides[i] = sides;
+        memoSeed[i] = seed;
+        memoZ[i] = z;
+        return out;
     }
 
     /** A many-sided polygon circle; all wound the same way so overlaps merge */
@@ -578,11 +630,18 @@ public class StormClouds extends AlcModule implements AlcConstants {
         return ((h & 1) == 0 ? u : -u) + ((h & 2) == 0 ? v : -v);
     }
 
+    /** floor for floats, without the trip through double (same results) */
+    private static int ffloor(float v) {
+        int i = (int) v;
+        return v < i ? i - 1 : i;
+    }
+
     static float noise(float x, float y, float z) {
-        int X = (int) Math.floor(x) & 255, Y = (int) Math.floor(y) & 255, Z = (int) Math.floor(z) & 255;
-        x -= Math.floor(x);
-        y -= Math.floor(y);
-        z -= Math.floor(z);
+        int fx = ffloor(x), fy = ffloor(y), fz = ffloor(z);
+        int X = fx & 255, Y = fy & 255, Z = fz & 255;
+        x -= fx;
+        y -= fy;
+        z -= fz;
         float u = fade(x), v = fade(y), w = fade(z);
         int A = P[X] + Y, AA = P[A] + Z, AB = P[A + 1] + Z, B = P[X + 1] + Y, BA = P[B] + Z, BB = P[B + 1] + Z;
         return lerp(w, lerp(v, lerp(u, grad(P[AA], x, y, z), grad(P[BA], x - 1, y, z)),

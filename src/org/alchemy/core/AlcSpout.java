@@ -54,7 +54,7 @@ public final class AlcSpout {
     private AlcShape committedLast;
     private long committedSig;
     private int committedRedraws = -1;
-    private int lastRedraws = -1, lastW, lastH;
+    private int lastRedraws = -1, lastW, lastH, lastSerial = -1;
     private Object lastLive;
     private long lastSent;
 
@@ -67,7 +67,7 @@ public final class AlcSpout {
 
             @Override
             public void run() {
-                if (sender != 0) {
+                if (sender != 0 && !DRY_RUN) {
                     SpoutBridge.release(sender);
                     sender = 0;
                 }
@@ -90,11 +90,14 @@ public final class AlcSpout {
         if (sender != 0) {
             return true;
         }
-        if (!SpoutBridge.load()) {
+        if (DRY_RUN) {
+            sender = -1;   // testing without Spout: everything but the native send
+        } else if (!SpoutBridge.load()) {
             status = SpoutBridge.getLoadError();
             return false;
+        } else {
+            sender = SpoutBridge.create(SENDER_NAME);
         }
-        sender = SpoutBridge.create(SENDER_NAME);
         if (sender == 0) {
             status = "Could not start DirectX 11";
             return false;
@@ -121,7 +124,9 @@ public final class AlcSpout {
             layerModeChanged();
         }
         if (sender != 0) {
-            SpoutBridge.release(sender);
+            if (!DRY_RUN) {
+                SpoutBridge.release(sender);
+            }
             sender = 0;
         }
         status = "Off";
@@ -195,19 +200,38 @@ public final class AlcSpout {
         }
         // Nothing changed since the last frame? Don't redraw / resend it (keep-alive every second)
         Object live = canvas.hasLiveBackground() ? canvas.getLiveFrameKey() : null;
+        int serial = canvas.getFrameSerial();
+        boolean sameSize = cw == lastW && ch == lastH;
         boolean idle = canvas.createShapes.isEmpty() && canvas.affectShapes.isEmpty()
-                && canvas.fullRedraws == lastRedraws && live == lastLive && cw == lastW && ch == lastH;
+                && canvas.fullRedraws == lastRedraws && live == lastLive && sameSize;
+        // Kinseam: the transparent stroke layer only changes when the canvas says so
+        boolean useLayer = transparent && canvas.layerMode() && !canvas.isDrawUnderActive();
+        if (useLayer && serial == lastSerial && sameSize) {
+            idle = true;
+        }
         long nowMs = System.currentTimeMillis();
         if (idle && nowMs - lastSent < 1000) {
             return;
         }
         lastRedraws = canvas.fullRedraws;
+        lastSerial = serial;
         lastLive = live;
         lastW = cw;
         lastH = ch;
         lastSent = nowMs;
         int ow = hd ? 1920 : cw;
         int oh = hd ? 1080 : ch;
+        long t0 = System.nanoTime();
+
+        // Kinseam: the canvas already composed this frame for the screen - send it as is
+        if (useLayer) {
+            BufferedImage sf = canvas.strokeFrame();
+            if (sf != null && premultiply && sf.getWidth() == ow && sf.getHeight() == oh) {
+                int[] px = ((DataBufferInt) sf.getRaster().getDataBuffer()).getData();
+                report(nativeSend(sender, px, ow, oh), ow, oh, t0);
+                return;
+            }
+        }
         int type = premultiply ? BufferedImage.TYPE_INT_ARGB_PRE : BufferedImage.TYPE_INT_ARGB;
         if (frame == null || frame.getWidth() != ow || frame.getHeight() != oh || frame.getType() != type) {
             frame = new BufferedImage(ow, oh, type);
@@ -227,13 +251,10 @@ public final class AlcSpout {
         }
         g.setClip(0, 0, cw, ch);
 
-        java.awt.Image layer = canvas.layerMode() ? canvas.getCanvasImage() : null;
-        if (transparent && layer != null && !canvas.isDrawUnderActive()) {
-            // the canvas already keeps the strokes on a transparent layer: just use it
+        BufferedImage layer = useLayer ? canvas.strokeFrame() : null;
+        if (layer != null) {
+            // the canvas already composed the strokes (live ones included): scale or convert it
             g.drawImage(layer, 0, 0, null);
-            quality(g, canvas);
-            drawShapes(g, canvas.createShapes);
-            drawShapes(g, canvas.affectShapes);
         } else if (transparent) {
             updateCommitted(canvas, cw, ch);
             g.drawImage(committed, 0, 0, null);
@@ -250,11 +271,23 @@ public final class AlcSpout {
                 pixels[i] |= 0xFF000000;
             }
         }
-        if (!SpoutBridge.send(sender, pixels, ow, oh)) {
+        report(nativeSend(sender, pixels, ow, oh), ow, oh, t0);
+    }
+
+    /** -Dkinseam.spoutDryRun=true: run the whole output path without Spout (for profiling on any OS) */
+    private static final boolean DRY_RUN = Boolean.getBoolean("kinseam.spoutDryRun");
+
+    private static boolean nativeSend(long sender, int[] px, int w, int h) {
+        return DRY_RUN || SpoutBridge.send(sender, px, w, h);
+    }
+
+    private void report(boolean ok, int ow, int oh, long t0) {
+        if (!ok) {
             status = "Send failed";
         } else {
             status = "Sending \"" + SENDER_NAME + "\" " + ow + "x" + oh;
         }
+        AlcPerf.spout(System.nanoTime() - t0);
     }
 
     /** Transparent image of finished shapes, updated incrementally when possible. */

@@ -251,8 +251,20 @@ public class Glitter extends AlcModule implements AlcConstants {
     /** @param t twinkle time, or -1 for every sparkle at full size */
     private void rebuild(Stroke s, float t) {
         GeneralPath[] p = new GeneralPath[TONES];
+        // Kinseam fast dots: every sparkle also handed over as a dot, per tone
+        int[] cnt = new int[TONES];
+        for (int i = 0; i < s.n; i++) {
+            cnt[s.tone[i]]++;
+        }
+        float[][] dx = new float[TONES][], dy = new float[TONES][], dr = new float[TONES][];
+        byte[][] dk = new byte[TONES][];
         for (int k = 0; k < TONES; k++) {
             p[k] = new GeneralPath(GeneralPath.WIND_NON_ZERO, s.n * 9);
+            dx[k] = new float[cnt[k]];
+            dy[k] = new float[cnt[k]];
+            dr[k] = new float[cnt[k]];
+            dk[k] = new byte[cnt[k]];
+            cnt[k] = 0;
         }
         float boost = (music / 100f) * (flash * 0.9f + audio.getHigh() * 0.6f);
         for (int i = 0; i < s.n; i++) {
@@ -269,40 +281,19 @@ public class Glitter extends AlcModule implements AlcConstants {
             if (r < 0.3f) {
                 continue;
             }
-            if (s.star[i]) {
-                star(p[s.tone[i]], s.x[i], s.y[i], r);
-            } else {
-                speck(p[s.tone[i]], s.x[i], s.y[i], r);
-            }
+            int k = s.tone[i];
+            byte kind = s.star[i] ? AlcDotSprites.STAR : AlcDotSprites.SPECK;
+            AlcDotSprites.outline(p[k], kind, s.x[i], s.y[i], r);
+            int j = cnt[k]++;
+            dx[k][j] = s.x[i];
+            dy[k][j] = s.y[i];
+            dr[k][j] = r;
+            dk[k][j] = kind;
         }
         for (int k = 0; k < TONES; k++) {
             s.shapes[k].setPath(p[k]);
+            s.shapes[k].setDots(dx[k], dy[k], dr[k], dk[k], cnt[k], true);
         }
     }
 
-    /** Four-point star, pinched waist; all shapes wound the same way so overlaps add up */
-    private static void star(GeneralPath p, float x, float y, float r) {
-        float w = r * 0.18f;
-        p.moveTo(x, y - r);
-        p.lineTo(x + w, y - w);
-        p.lineTo(x + r, y);
-        p.lineTo(x + w, y + w);
-        p.lineTo(x, y + r);
-        p.lineTo(x - w, y + w);
-        p.lineTo(x - r, y);
-        p.lineTo(x - w, y - w);
-        p.closePath();
-    }
-
-    private static void speck(GeneralPath p, float x, float y, float r) {
-        p.moveTo(x, y - r);
-        p.lineTo(x + r * 0.7f, y - r * 0.7f);
-        p.lineTo(x + r, y);
-        p.lineTo(x + r * 0.7f, y + r * 0.7f);
-        p.lineTo(x, y + r);
-        p.lineTo(x - r * 0.7f, y + r * 0.7f);
-        p.lineTo(x - r, y);
-        p.lineTo(x - r * 0.7f, y - r * 0.7f);
-        p.closePath();
-    }
 }

@@ -81,6 +81,9 @@ public class InkBleed extends AlcModule implements AlcConstants {
         AlcLive.get().addListener(new AlcLive.Listener() {
 
             public void freeze() {
+                for (Blot b : blots) {
+                    render(b, true);
+                }
                 blots.clear();
             }
         });
@@ -173,11 +176,11 @@ public class InkBleed extends AlcModule implements AlcConstants {
             for (Layer l : b.layers) {
                 canvas.shapes.add(l.shape);
             }
-            render(b);
+            render(b, b.target <= 0);
             if (b.target > 0) {
                 blots.add(b);
                 while (blots.size() > MAX_LIVE) {
-                    blots.remove(0);
+                    render(blots.remove(0), true);
                 }
             }
         }
@@ -329,7 +332,11 @@ public class InkBleed extends AlcModule implements AlcConstants {
         }
     }
 
-    private void render(Blot b) {
+    /**
+     * @param done  the blot has stopped bleeding: only then is the rim cleaned up with a
+     *              (slow) shape union; while it bleeds the rim simply follows the widest layer
+     */
+    private void render(Blot b, boolean done) {
         for (Layer l : b.layers) {
             float s = b.spread * l.reach;
             GeneralPath p = new GeneralPath();
@@ -353,10 +360,16 @@ public class InkBleed extends AlcModule implements AlcConstants {
                     best = l;
                 }
             }
-            // outer boundary only: the union drops any folds inside the wash
-            GeneralPath src = new GeneralPath(GeneralPath.WIND_NON_ZERO);
-            src.append(best.shape.getPath(), false);
-            b.rim.setPath(new GeneralPath(new java.awt.geom.Area(src)));
+            if (done) {
+                // outer boundary only: the union drops any folds inside the wash
+                GeneralPath src = new GeneralPath(GeneralPath.WIND_NON_ZERO);
+                src.append(best.shape.getPath(), false);
+                b.rim.setPath(new GeneralPath(new java.awt.geom.Area(src)));
+            } else {
+                // Kinseam: the union cost more than drawing the whole blot; while the paint is
+                // still moving nobody can see the odd fold, so share the layer's outline
+                b.rim.setPath(best.shape.getPath());
+            }
         }
     }
 
@@ -389,9 +402,10 @@ public class InkBleed extends AlcModule implements AlcConstants {
             float wet = (float) Math.exp(-b.wetTime * (0.1f + dry / 40f));
             float push = dt * b.target * (0.25f + 1.6f * bass) * wet + kickPush * b.target * 0.12f * wet;
             b.spread = Math.min(b.target, b.spread + push);
-            render(b);
-            if (wet < 0.02f || b.spread >= b.target) {
-                it.remove();   // dry
+            boolean dry = wet < 0.02f || b.spread >= b.target;
+            render(b, dry);
+            if (dry) {
+                it.remove();
             }
         }
         kickPush = 0;
