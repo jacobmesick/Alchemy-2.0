@@ -126,6 +126,7 @@ public final class AlcParallel implements AlcConstants {
         }
         // vertical extent of every item, in image coordinates (computed once, shared by the strips)
         final float[] top = new float[n], bottom = new float[n];
+        final float[] wide = new float[n];
         for (int i = 0; i < n; i++) {
             Object o = items.get(i);
             if (o instanceof AlcShape) {
@@ -133,17 +134,35 @@ public final class AlcParallel implements AlcConstants {
                 Rectangle2D b = s.drawBounds();   // mirrored copies included
                 top[i] = (float) b.getMinY() + dy;
                 bottom[i] = (float) b.getMaxY() + dy;
+                wide[i] = (float) Math.min(w, b.getWidth());
             } else {
                 Sprite sp = (Sprite) o;
                 top[i] = sp.y + dy;
                 bottom[i] = sp.y + dy + sp.image.getHeight();
+                wide[i] = Math.min(w, sp.image.getWidth());
             }
         }
-        // the calling (UI) thread draws the first strip itself
+        // Kinseam: how many threads this frame - the tuner learns what is fastest on this machine
+        // (only whole frames teach it; small crops would mislead it)
+        final boolean tune = (long) w * h >= 500000;
+        strips = tune ? TUNER.pick(strips) : strips;
+        if (strips <= 1) {
+            long t0 = System.nanoTime();
+            paintStrip(img, items, top, bottom, aa, dx, dy, 0, h, w);
+            if (tune) {
+                TUNER.report(1, System.nanoTime() - t0);
+            }
+            return;
+        }
+        // Kinseam: cut the frame where the work is, not into equal heights - strokes bunched in the
+        // middle of the canvas would otherwise leave the top and bottom threads with nothing to do
+        final int[] cut = balance(top, bottom, wide, n, h, strips);
+        strips = cut.length - 1;
+        long t0 = System.nanoTime();
         List<Future<?>> jobs = new ArrayList<Future<?>>(strips);
         ExecutorService ex = pool(Math.max(1, cores - 1));
         for (int k = 1; k < strips; k++) {
-            final int y0 = h * k / strips, y1 = h * (k + 1) / strips;
+            final int y0 = cut[k], y1 = cut[k + 1];
             jobs.add(ex.submit(new Runnable() {
 
                 public void run() {
@@ -152,9 +171,13 @@ public final class AlcParallel implements AlcConstants {
             }));
         }
         try {
-            paintStrip(img, items, top, bottom, aa, dx, dy, 0, h / strips, w);
+            // the calling (UI) thread draws the first strip itself
+            paintStrip(img, items, top, bottom, aa, dx, dy, cut[0], cut[1], w);
             for (Future<?> f : jobs) {
                 f.get();
+            }
+            if (tune) {
+                TUNER.report(strips, System.nanoTime() - t0);
             }
         } catch (Exception e) {
             // never lose a frame over threading: report once and draw on one core from now on
@@ -168,6 +191,140 @@ public final class AlcParallel implements AlcConstants {
             }
             paintStrip(img, items, null, null, aa, dx, dy, 0, h, w);
         }
+    }
+
+    /** Rows are grouped in bands this tall when estimating where the work is */
+    private static final int BIN = 4;
+    /** No strip thinner than this (a thread per few rows costs more than it saves) */
+    private static final int MIN_CUT = 16;
+
+    /**
+     * Strip edges (strips + 1 values from 0 to h) that give every strip about the same
+     * amount of drawing. Each item counts as its width on every row it covers (roughly
+     * the pixels to fill) plus a fixed share per strip it touches (walking its outline).
+     */
+    static int[] balance(float[] top, float[] bottom, float[] wide, int n, int h, int strips) {
+        int bins = (h + BIN - 1) / BIN;
+        double[] d = new double[bins + 1];
+        for (int i = 0; i < n; i++) {
+            int a = Math.max(0, Math.min(bins - 1, (int) Math.floor(top[i] / BIN)));
+            int b = Math.max(0, Math.min(bins - 1, (int) Math.floor(bottom[i] / BIN)));
+            if (bottom[i] < 0 || top[i] > h) {
+                continue;
+            }
+            // pixels per band, plus a little so that thin, wide-spread items still count
+            double perBin = Math.max(1, wide[i]) * BIN + 64;
+            d[a] += perBin;
+            d[b + 1] -= perBin;
+        }
+        double[] cum = new double[bins + 1];
+        double run = 0, total = 0;
+        for (int k = 0; k < bins; k++) {
+            run += d[k];
+            total += Math.max(0, run);
+            cum[k + 1] = total;
+        }
+        int[] cut = new int[strips + 1];
+        cut[0] = 0;
+        int out = 1, bin = 0;
+        if (total <= 0) {
+            for (int k = 1; k <= strips; k++) {
+                cut[k] = h * k / strips;
+            }
+            return cut;
+        }
+        for (int k = 1; k < strips; k++) {
+            double target = total * k / strips;
+            while (bin < bins && cum[bin + 1] < target) {
+                bin++;
+            }
+            int y = Math.min(h, (bin + 1) * BIN);
+            if (y - cut[out - 1] < MIN_CUT || h - y < MIN_CUT) {
+                continue;   // too thin: merge into the next strip
+            }
+            cut[out++] = y;
+        }
+        cut[out++] = h;
+        return out == cut.length ? cut : java.util.Arrays.copyOf(cut, out);
+    }
+
+    // ------------------------------------------------ Kinseam: thread count tuner
+
+    /**
+     * Learns how many threads draw a frame fastest on this machine. More threads is not
+     * always faster: every thread walks each stroke that crosses its strip, and starting
+     * threads costs time. It keeps using the best count it has found and now and then
+     * tries one more or one fewer, so it follows the drawing as it gets busier or calmer.
+     * The Cores setting (Layers window) is the most it will ever use.
+     */
+    static final class Tuner {
+
+        private static final int TRY_EVERY = 40;   // frames between trials
+        private static final int TRIAL = 6;        // frames per trial
+        private int best = -1;
+        private double bestMs = 0;                 // smoothed time at the best count
+        private int trial = -1, trialFrames = 0;
+        private double trialSum = 0;
+        private int sinceTrial = 0, dir = -1;
+        private volatile boolean enabled = !Boolean.getBoolean("kinseam.noThreadTuning");
+
+        synchronized int pick(int max) {
+            if (!enabled) {
+                return max;
+            }
+            if (best < 1 || best > max) {
+                best = max;
+                bestMs = 0;
+                trial = -1;
+            }
+            if (trial > 0) {
+                return trial;
+            }
+            if (++sinceTrial >= TRY_EVERY && bestMs > 2.0) {   // tiny frames are not worth tuning
+                sinceTrial = 0;
+                int next = best + dir * Math.max(1, best / 4);
+                dir = -dir;
+                if (next >= 1 && next <= max && next != best) {
+                    trial = next;
+                    trialFrames = 0;
+                    trialSum = 0;
+                    return trial;
+                }
+            }
+            return best;
+        }
+
+        synchronized void report(int used, long nanos) {
+            double ms = nanos / 1e6;
+            if (trial > 0 && used == trial) {
+                trialSum += ms;
+                if (++trialFrames >= TRIAL) {
+                    double avg = trialSum / trialFrames;
+                    if (avg < bestMs * 0.92) {
+                        best = trial;
+                        bestMs = avg;
+                        dir = -dir;   // it helped: keep heading the same way next time
+                    }
+                    trial = -1;
+                }
+            } else if (used == best) {
+                bestMs = bestMs == 0 ? ms : bestMs * 0.85 + ms * 0.15;
+            }
+        }
+
+        synchronized int getBest() {
+            return best;
+        }
+
+        void setEnabled(boolean on) {
+            enabled = on;
+        }
+    }
+    static final Tuner TUNER = new Tuner();
+
+    /** Threads the tuner currently uses for a full frame (for the Layers window) */
+    public static int getTunedThreads() {
+        return Math.max(1, TUNER.getBest());
     }
 
     private static void paintStrip(BufferedImage img, List<?> items, float[] top, float[] bottom,
