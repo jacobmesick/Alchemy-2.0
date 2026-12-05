@@ -548,6 +548,30 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
 
     // ---------------------------------------------------------------- this brush
 
+    /** The dock itself is changing a brush's music settings (no need to rebuild) */
+    private boolean dockEdit;
+    private boolean musicRefreshQueued;
+
+    {
+        // the same settings in the Brushes panel moved: show the new values here
+        AlcMusic.setListener(new AlcMusic.Listener() {
+
+            public void musicChanged(AlcMusic m) {
+                if (dockEdit || musicRefreshQueued || !isVisible() || m != AlcMusic.of(shownBrush)) {
+                    return;
+                }
+                musicRefreshQueued = true;
+                SwingUtilities.invokeLater(new Runnable() {
+
+                    public void run() {
+                        musicRefreshQueued = false;
+                        showBrush(shownBrush);
+                    }
+                });
+            }
+        });
+    }
+
     private void showBrush(AlcModule m) {
         shownBrush = m;
         unbindMirrors();
@@ -569,7 +593,9 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
             music.addActionListener(new ActionListener() {
 
                 public void actionPerformed(ActionEvent e) {
+                    dockEdit = true;
                     mu.setOn(music.isSelected());
+                    dockEdit = false;
                 }
             });
             brushBox.add(left(music));
@@ -589,7 +615,9 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
                 p.addActionListener(new ActionListener() {
 
                     public void actionPerformed(ActionEvent e) {
+                        dockEdit = true;
                         mu.setListen(idx);
+                        dockEdit = false;
                     }
                 });
                 group.add(p);
@@ -605,7 +633,9 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
             timing.addActionListener(new ActionListener() {
 
                 public void actionPerformed(ActionEvent e) {
+                    dockEdit = true;
                     mu.setTiming(timing.getSelectedIndex());
+                    dockEdit = false;
                 }
             });
             timingRow.add(dim("Timing"), BorderLayout.WEST);
@@ -615,7 +645,9 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
             addSlider(brushBox, "React", "How strongly the strokes move with the music", mu.getReact(), new AlcSubControls.Setter() {
 
                 public void set(int v) {
+                    dockEdit = true;
                     mu.setReact(v);
+                    dockEdit = false;
                 }
             });
             final JPanel more = new JPanel();
@@ -624,13 +656,17 @@ final class AlcAudioDock extends JDialog implements AlcConstants {
             addSlider(more, "Swell", "How much each hit makes the strokes grow", mu.getSwell(), new AlcSubControls.Setter() {
 
                 public void set(int v) {
+                    dockEdit = true;
                     mu.setSwell(v);
+                    dockEdit = false;
                 }
             });
             addSlider(more, "Ripple", "How much the sound wave ripples along the strokes", mu.getRipple(), new AlcSubControls.Setter() {
 
                 public void set(int v) {
+                    dockEdit = true;
                     mu.setRipple(v);
+                    dockEdit = false;
                 }
             });
             final JCheckBox moreBox = new JCheckBox("More", PREFS.getBoolean("more", false));

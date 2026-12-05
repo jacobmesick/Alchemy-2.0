@@ -293,7 +293,117 @@ public final class AlcMusic {
         }
         audio.use();
         startLive();
-        // the controls themselves live in the Audio panel (This brush), not in the brush's settings
+        // Kinseam: the music settings sit with the brush's other settings (Brushes panel) and in
+        // the Audio panel (This brush); both show the same values
+        musicBtn = AlcSubControls.toggle("Music", "Let the Audio input move your strokes", on, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                setOn(v == 1);
+            }
+        });
+        section.add(musicBtn);
+        listenBox = new AlcSubComboBox("Listen");
+        for (String l : LISTEN) {
+            listenBox.addItem(l);
+        }
+        listenBox.setSelectedIndex(listen);
+        listenBox.setToolTipText("What the strokes move with: Beat = bass and kicks together");
+        listenBox.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (listenBox.getSelectedIndex() >= 0) {
+                    setListen(listenBox.getSelectedIndex());
+                }
+            }
+        });
+        section.add(listenBox);
+        timingBox = new AlcSubComboBox("Timing");
+        for (String d : AlcAudioClock.DIVISIONS) {
+            timingBox.addItem(d);
+        }
+        timingBox.setSelectedIndex(timing);
+        timingBox.setToolTipText("Hits: react to the hits it hears. 1/1 .. 1/16: pulse on the tempo clock (1/1 = once a bar, 1/4 = every beat)");
+        timingBox.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                if (timingBox.getSelectedIndex() >= 0) {
+                    setTiming(timingBox.getSelectedIndex());
+                }
+            }
+        });
+        section.add(timingBox);
+        reactSlider = AlcSubControls.slider("React", "How strongly the strokes move with the music", 0, 100, react, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                setReact(v);
+            }
+        });
+        section.add(reactSlider);
+        swellSlider = AlcSubControls.slider("Swell", "How much each hit makes the strokes grow", 0, 100, swellAmt, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                setSwell(v);
+            }
+        });
+        section.add(swellSlider);
+        rippleSlider = AlcSubControls.slider("Ripple", "How much the sound wave ripples along the strokes", 0, 100, rippleAmt, new AlcSubControls.Setter() {
+
+            public void set(int v) {
+                setRipple(v);
+            }
+        });
+        section.add(rippleSlider);
+    }
+
+    // Kinseam: the brush-panel controls, kept in step with the Audio panel
+    private AlcSubToggleButton musicBtn;
+    private AlcSubComboBox listenBox, timingBox;
+    private AlcSubSlider reactSlider, swellSlider, rippleSlider;
+    private boolean syncing;
+
+    /** Told whenever a brush's music settings change (the Audio panel listens) */
+    public interface Listener {
+
+        void musicChanged(AlcMusic m);
+    }
+    private static volatile Listener listener;
+
+    static void setListener(Listener l) {
+        listener = l;
+    }
+
+    /** Bring the brush-panel controls in line with the values and tell the Audio panel */
+    private void changed() {
+        if (syncing) {
+            return;
+        }
+        syncing = true;
+        try {
+            if (musicBtn != null && musicBtn.isSelected() != on) {
+                musicBtn.setSelected(on);
+            }
+            if (listenBox != null && listenBox.getSelectedIndex() != listen) {
+                listenBox.setSelectedIndex(listen);
+            }
+            if (timingBox != null && timingBox.getSelectedIndex() != timing) {
+                timingBox.setSelectedIndex(timing);
+            }
+            if (reactSlider != null && reactSlider.getValue() != react) {
+                reactSlider.setValue(react);
+            }
+            if (swellSlider != null && swellSlider.getValue() != swellAmt) {
+                swellSlider.setValue(swellAmt);
+            }
+            if (rippleSlider != null && rippleSlider.getValue() != rippleAmt) {
+                rippleSlider.setValue(rippleAmt);
+            }
+        } finally {
+            syncing = false;
+        }
+        Listener l = listener;
+        if (l != null) {
+            l.musicChanged(this);
+        }
     }
 
     public boolean isOn() {
@@ -306,6 +416,7 @@ public final class AlcMusic {
             audio.use();
         }
         put("on", v ? 1 : 0);
+        changed();
     }
 
     public int getReact() {
@@ -315,6 +426,7 @@ public final class AlcMusic {
     public void setReact(int v) {
         react = v;
         put("react", v);
+        changed();
     }
 
     public int getListen() {
@@ -324,6 +436,7 @@ public final class AlcMusic {
     public void setListen(int v) {
         listen = v;
         put("listen", v);
+        changed();
     }
 
     public int getSwell() {
@@ -333,6 +446,7 @@ public final class AlcMusic {
     public void setSwell(int v) {
         swellAmt = v;
         put("swell", v);
+        changed();
     }
 
     public int getTiming() {
@@ -343,6 +457,7 @@ public final class AlcMusic {
         timing = v;
         lastTick[0] = Long.MAX_VALUE;
         put("timing", v);
+        changed();
     }
 
     public int getRipple() {
@@ -352,6 +467,7 @@ public final class AlcMusic {
     public void setRipple(int v) {
         rippleAmt = v;
         put("ripple", v);
+        changed();
     }
 
     private void put(String k, int v) {
