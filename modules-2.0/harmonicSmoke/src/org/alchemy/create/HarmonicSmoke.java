@@ -93,7 +93,7 @@ public class HarmonicSmoke extends AlcModule implements AlcConstants {
                 vents.clear();
             }
         });
-        timer = new Timer(33, new ActionListener() {
+        timer = new AlcClockTimer(33, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
                 animate();

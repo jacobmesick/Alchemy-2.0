@@ -45,6 +45,20 @@ public final class AlcSpout {
 
     private long sender = 0;
     private Timer timer;
+    /** Kinseam: sending on the frame clock (instead of the timer) */
+    private boolean clocked = false;
+    private long lastTick = 0;
+
+    /** Called by the frame clock after each frame is drawn: send it if one is due at the Spout FPS */
+    void clockTick(long now) {
+        if (!clocked) {
+            return;
+        }
+        if (now - lastTick >= 1000 / fps - 3) {
+            lastTick = now;
+            sendFrame();
+        }
+    }
     private String status = "Off";
 
     private BufferedImage frame;
@@ -104,20 +118,32 @@ public final class AlcSpout {
         }
         committed = null;
         committedCount = -1;
-        timer = new Timer(1000 / fps, new ActionListener() {
+        if (AlcFrameClock.DISABLED) {
+            timer = new Timer(1000 / fps, new ActionListener() {
 
-            public void actionPerformed(ActionEvent e) {
-                sendFrame();
-            }
-        });
-        timer.setCoalesce(true);
-        timer.start();
+                public void actionPerformed(ActionEvent e) {
+                    sendFrame();
+                }
+            });
+            timer.setCoalesce(true);
+            timer.start();
+        } else {
+            // Kinseam: the frame clock calls clockTick right after the canvas has drawn
+            clocked = true;
+            lastTick = 0;
+            AlcFrameClock.get().setOutputOn(true);
+        }
         layerModeChanged();
         status = "Sending \"" + SENDER_NAME + "\"";
         return true;
     }
 
     public void stop() {
+        if (clocked) {
+            clocked = false;
+            AlcFrameClock.get().setOutputOn(false);
+            layerModeChanged();
+        }
         if (timer != null) {
             timer.stop();
             timer = null;
@@ -146,7 +172,7 @@ public final class AlcSpout {
 
     /** Kinseam: transparent output reuses the canvas's own stroke layer (no second render). */
     boolean wantsCanvasLayer() {
-        return transparent && timer != null;
+        return transparent && (timer != null || clocked);
     }
 
     private void layerModeChanged() {

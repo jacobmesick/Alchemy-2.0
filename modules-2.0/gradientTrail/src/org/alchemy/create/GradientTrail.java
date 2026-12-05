@@ -89,7 +89,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
         });
         createSubToolBarSection();
         toolBar.addSubToolBarSection(subToolBarSection);
-        liveTimer = new Timer(50, new ActionListener() {
+        liveTimer = new AlcClockTimer(50, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
                 tick();
@@ -98,7 +98,7 @@ public class GradientTrail extends AlcModule implements AlcConstants {
         if (live) {
             startLive();
         }
-        audioTimer = new Timer(33, new ActionListener() {
+        audioTimer = new AlcClockTimer(33, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
                 audioTick();

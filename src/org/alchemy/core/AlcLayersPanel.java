@@ -80,6 +80,26 @@ final class AlcLayersPanel extends JDialog {
         perfTitle.setFont(perfTitle.getFont().deriveFont(java.awt.Font.BOLD));
         text.add(perfTitle);
         text.add(perf);
+        // Kinseam: Performance mode and auto resolution
+        text.add(Box.createVerticalStrut(6));
+        final javax.swing.JComboBox modeBox = new javax.swing.JComboBox(AlcPerfGuard.MODES);
+        modeBox.setSelectedIndex(AlcPerfGuard.get().getMode());
+        modeBox.setToolTipText("Laptop: 30 fps, live resolution may drop to 50%. Standard: 60 fps, may drop to 75%. Beast: 60 fps, all but 2 cores, always full resolution.");
+        final javax.swing.JComboBox autoBox = new javax.swing.JComboBox(AlcPerfGuard.AUTO);
+        autoBox.setSelectedIndex(AlcPerfGuard.get().getAuto());
+        autoBox.setToolTipText("When a frame takes too long to draw, draw live frames at a lower resolution\n(the screen and Spout scale them up), and go back up when there is room again.");
+        JPanel modeRow = new JPanel(new BorderLayout(8, 0));
+        modeRow.add(new JLabel("Mode"), BorderLayout.WEST);
+        modeRow.add(modeBox, BorderLayout.CENTER);
+        text.add(modeRow);
+        text.add(Box.createVerticalStrut(4));
+        JPanel autoRow = new JPanel(new BorderLayout(8, 0));
+        autoRow.add(new JLabel("Live resolution"), BorderLayout.WEST);
+        autoRow.add(autoBox, BorderLayout.CENTER);
+        text.add(autoRow);
+        text.add(new JLabel("<html><small>If frames get slow, live strokes are drawn at a lower resolution until there<br>"
+                + "is room again. Saved pictures and the stroke you are drawing stay sharp.</small></html>"));
+        text.add(Box.createVerticalStrut(6));
         final JLabel fpsValue = new JLabel(Alchemy.canvas.getMaxFps() + " fps");
         final JSlider fps = new JSlider(20, 60, Alchemy.canvas.getMaxFps());
         fps.addChangeListener(new ChangeListener() {
@@ -111,6 +131,22 @@ final class AlcLayersPanel extends JDialog {
                     AlcParallel.setCores(cores.getValue());
                     Alchemy.canvas.redraw(true);
                 }
+            }
+        });
+        modeBox.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcPerfGuard.get().setMode(modeBox.getSelectedIndex());
+                // show what the mode set
+                fps.setValue(Alchemy.canvas.getMaxFps());
+                cores.setValue(AlcParallel.getCores());
+                autoBox.setSelectedIndex(AlcPerfGuard.get().getAuto());
+            }
+        });
+        autoBox.addActionListener(new ActionListener() {
+
+            public void actionPerformed(ActionEvent e) {
+                AlcPerfGuard.get().setAuto(autoBox.getSelectedIndex());
             }
         });
         JPanel coresRow = new JPanel(new BorderLayout(8, 0));
@@ -159,8 +195,10 @@ final class AlcLayersPanel extends JDialog {
         float r = AlcPerf.getRendersPerSecond(), ms = AlcPerf.getMsPerRender();
         int shapes = Alchemy.canvas.shapes.size(), cachedN = Math.min(shapes, Alchemy.canvas.getCachedCount());
         String load = ms * r < 250 ? "light" : ms * r < 500 ? "moderate" : "heavy";
-        perf.setText(String.format("Live drawing: %.0f frames/s, %.1f ms each (%s load) - %d shapes, %d cached, %d cores",
-                r, ms, load, shapes, cachedN, AlcParallel.getCores()));
+        perf.setText(String.format("<html>Live drawing: %.0f frames/s, %.1f ms each (%s load) - %d shapes, %d cached<br>"
+                + "%d cores (%d in use), live resolution %d%%</html>",
+                r, ms, load, shapes, cachedN, AlcParallel.getCores(), Math.min(AlcParallel.getCores(), AlcParallel.getTunedThreads()),
+                Math.round(Alchemy.canvas.getRenderScale() * 100)));
     }
 
     void open() {

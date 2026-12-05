@@ -111,6 +111,14 @@ public final class AlcParallel implements AlcConstants {
      * @param dy    offset added to every item
      */
     static void paint(final BufferedImage img, final List<?> items, final boolean aa, final int dx, final int dy) {
+        paint(img, items, aa, dx, dy, 1f);
+    }
+
+    /**
+     * Kinseam: the same at a reduced resolution - a stroke at canvas point (x, y) lands on
+     * image pixel (x * scale + dx, y * scale + dy). Sprites are already in image pixels.
+     */
+    static void paint(final BufferedImage img, final List<?> items, final boolean aa, final int dx, final int dy, final float scale) {
         final int n = items.size();
         if (n == 0) {
             return;
@@ -121,7 +129,7 @@ public final class AlcParallel implements AlcConstants {
             strips = 1;
         }
         if (strips <= 1 || failed) {
-            paintStrip(img, items, null, null, aa, dx, dy, 0, h, w);
+            paintStrip(img, items, null, null, aa, dx, dy, 0, h, w, scale);
             return;
         }
         // vertical extent of every item, in image coordinates (computed once, shared by the strips)
@@ -132,9 +140,9 @@ public final class AlcParallel implements AlcConstants {
             if (o instanceof AlcShape) {
                 AlcShape s = (AlcShape) o;
                 Rectangle2D b = s.drawBounds();   // mirrored copies included
-                top[i] = (float) b.getMinY() + dy;
-                bottom[i] = (float) b.getMaxY() + dy;
-                wide[i] = (float) Math.min(w, b.getWidth());
+                top[i] = (float) b.getMinY() * scale + dy;
+                bottom[i] = (float) b.getMaxY() * scale + dy;
+                wide[i] = (float) Math.min(w, b.getWidth() * scale);
             } else {
                 Sprite sp = (Sprite) o;
                 top[i] = sp.y + dy;
@@ -148,7 +156,7 @@ public final class AlcParallel implements AlcConstants {
         strips = tune ? TUNER.pick(strips) : strips;
         if (strips <= 1) {
             long t0 = System.nanoTime();
-            paintStrip(img, items, top, bottom, aa, dx, dy, 0, h, w);
+            paintStrip(img, items, top, bottom, aa, dx, dy, 0, h, w, scale);
             if (tune) {
                 TUNER.report(1, System.nanoTime() - t0);
             }
@@ -166,13 +174,13 @@ public final class AlcParallel implements AlcConstants {
             jobs.add(ex.submit(new Runnable() {
 
                 public void run() {
-                    paintStrip(img, items, top, bottom, aa, dx, dy, y0, y1, w);
+                    paintStrip(img, items, top, bottom, aa, dx, dy, y0, y1, w, scale);
                 }
             }));
         }
         try {
             // the calling (UI) thread draws the first strip itself
-            paintStrip(img, items, top, bottom, aa, dx, dy, cut[0], cut[1], w);
+            paintStrip(img, items, top, bottom, aa, dx, dy, cut[0], cut[1], w, scale);
             for (Future<?> f : jobs) {
                 f.get();
             }
@@ -189,7 +197,7 @@ public final class AlcParallel implements AlcConstants {
                 } catch (Exception ignore) {
                 }
             }
-            paintStrip(img, items, null, null, aa, dx, dy, 0, h, w);
+            paintStrip(img, items, null, null, aa, dx, dy, 0, h, w, scale);
         }
     }
 
@@ -328,21 +336,36 @@ public final class AlcParallel implements AlcConstants {
     }
 
     private static void paintStrip(BufferedImage img, List<?> items, float[] top, float[] bottom,
-            boolean aa, int dx, int dy, int y0, int y1, int w) {
+            boolean aa, int dx, int dy, int y0, int y1, int w, float scale) {
         Graphics2D g = img.createGraphics();
         try {
             g.clipRect(0, y0, w, y1 - y0);
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                     aa ? RenderingHints.VALUE_ANTIALIAS_ON : RenderingHints.VALUE_ANTIALIAS_OFF);
             g.translate(dx, dy);
+            java.awt.geom.AffineTransform pixels = g.getTransform(), canvas = null;
+            if (scale != 1f) {
+                canvas = new java.awt.geom.AffineTransform(pixels);
+                canvas.scale(scale, scale);
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            }
+            boolean inCanvas = false;
             for (int i = 0, n = items.size(); i < n; i++) {
                 if (top != null && (bottom[i] < y0 || top[i] > y1)) {
                     continue;
                 }
                 Object o = items.get(i);
                 if (o instanceof AlcShape) {
+                    if (canvas != null && !inCanvas) {
+                        g.setTransform(canvas);
+                        inCanvas = true;
+                    }
                     drawShape(g, (AlcShape) o);
                 } else {
+                    if (inCanvas) {
+                        g.setTransform(pixels);
+                        inCanvas = false;
+                    }
                     Sprite sp = (Sprite) o;
                     g.drawImage(sp.image, sp.x, sp.y, null);
                 }

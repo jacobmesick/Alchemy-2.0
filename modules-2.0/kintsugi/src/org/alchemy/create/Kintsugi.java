@@ -103,7 +103,7 @@ public class Kintsugi extends AlcModule implements AlcConstants {
                 cracks.clear();
             }
         });
-        timer = new Timer(33, new ActionListener() {
+        timer = new AlcClockTimer(33, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
                 animate();

@@ -106,7 +106,7 @@ public class PulseDots extends AlcModule implements AlcConstants {
                 strokes.clear();
             }
         });
-        animator = new Timer(33, new ActionListener() {
+        animator = new AlcClockTimer(33, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
                 animate();

@@ -96,7 +96,7 @@ public class CircuitTrace extends AlcModule implements AlcConstants {
                 settleAll();
             }
         });
-        timer = new Timer(16, new ActionListener() {
+        timer = new AlcClockTimer(16, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
                 animate();

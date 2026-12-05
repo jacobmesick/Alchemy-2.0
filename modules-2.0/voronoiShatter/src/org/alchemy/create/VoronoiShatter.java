@@ -99,7 +99,7 @@ public class VoronoiShatter extends AlcModule implements AlcConstants {
                 panes.clear();
             }
         });
-        timer = new Timer(16, new ActionListener() {
+        timer = new AlcClockTimer(16, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
                 animate();

@@ -87,7 +87,7 @@ public class InkBleed extends AlcModule implements AlcConstants {
                 blots.clear();
             }
         });
-        timer = new Timer(33, new ActionListener() {
+        timer = new AlcClockTimer(33, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
                 animate();

@@ -75,7 +75,7 @@ public class Glitter extends AlcModule implements AlcConstants {
                 canvas.requestRedraw();
             }
         });
-        timer = new Timer(16, new ActionListener() {
+        timer = new AlcClockTimer(16, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
                 animate();

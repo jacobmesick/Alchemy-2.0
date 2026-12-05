@@ -109,7 +109,7 @@ public class ChristmasLights extends AlcModule implements AlcConstants {
                 live.clear();   // keep the lights as they are lit now
             }
         });
-        timer = new Timer(16, new ActionListener() {
+        timer = new AlcClockTimer(16, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
                 animate();

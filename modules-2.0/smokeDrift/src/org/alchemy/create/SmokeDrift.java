@@ -79,7 +79,7 @@ public class SmokeDrift extends AlcModule implements AlcConstants {
                 live.clear();   // keep the smoke exactly where it is
             }
         });
-        timer = new Timer(16, new ActionListener() {
+        timer = new AlcClockTimer(16, new ActionListener() {
 
             public void actionPerformed(ActionEvent e) {
                 animate();

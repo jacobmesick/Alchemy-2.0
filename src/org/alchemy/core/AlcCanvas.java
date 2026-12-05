@@ -328,7 +328,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         }
         // Draw the flattened buffImage
         if (sf == null && canvasImage != null && !drawUnder) {
-            g2.drawImage(canvasImage, 0, 0, null);
+            drawCanvasImage(g2);
         }
         if (sf == null && redraw) {
             // Draw the create, affect, and guide lists
@@ -342,8 +342,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         }
 
         // Draw the image on top of the current shapes
-        if (drawUnder) {
-            g2.drawImage(canvasImage, 0, 0, null);
+        if (drawUnder && canvasImage != null) {
+            drawCanvasImage(g2);
         }
 
         // Draw a red circle when saving a frame
@@ -1579,19 +1579,21 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         int w, h;
         java.awt.image.BufferedImage base = canvasImage instanceof java.awt.image.BufferedImage
                 ? (java.awt.image.BufferedImage) canvasImage : null;
-        if (base != null) {
+        java.awt.Rectangle vr = getVisibleRect();
+        // a base drawn at a lower resolution is scaled up into a full-size frame
+        boolean scaledBase = base != null && renderScale != 1f && (base.getWidth() != vr.width || base.getHeight() != vr.height);
+        if (base != null && !scaledBase) {
             w = base.getWidth();
             h = base.getHeight();
         } else {
-            java.awt.Rectangle r = getVisibleRect();
-            w = r.width;
-            h = r.height;
+            w = vr.width;
+            h = vr.height;
         }
         if (w <= 0 || h <= 0) {
             return null;
         }
         boolean live = redraw && (!createShapes.isEmpty() || !affectShapes.isEmpty());
-        if (!live && base != null && base.getType() == java.awt.image.BufferedImage.TYPE_INT_ARGB_PRE) {
+        if (!live && !scaledBase && base != null && base.getType() == java.awt.image.BufferedImage.TYPE_INT_ARGB_PRE) {
             // nothing being drawn right now: the committed layer already is the frame (no copy)
             return base;
         }
@@ -1605,7 +1607,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         }
         strokeFrameSerial = frameSerial;
         // 1. the committed strokes: a straight copy when the formats match
-        if (base != null && base.getType() == java.awt.image.BufferedImage.TYPE_INT_ARGB_PRE
+        if (!scaledBase && base != null && base.getType() == java.awt.image.BufferedImage.TYPE_INT_ARGB_PRE
                 && base.getRaster().getDataBuffer() instanceof java.awt.image.DataBufferInt
                 && base.getRaster().getSampleModelTranslateX() == 0 && base.getRaster().getSampleModelTranslateY() == 0) {
             int[] src = ((java.awt.image.DataBufferInt) base.getRaster().getDataBuffer()).getData();
@@ -1614,7 +1616,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             Graphics2D g = strokeFrame.createGraphics();
             g.setComposite(java.awt.AlphaComposite.Src);
             if (canvasImage != null) {
-                g.drawImage(canvasImage, 0, 0, null);
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                g.drawImage(canvasImage, 0, 0, w, h, null);
             } else {
                 g.setColor(new Color(0, 0, 0, 0));
                 g.fillRect(0, 0, w, h);
@@ -1636,6 +1639,41 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         return strokeFrame;
     }
 
+    // ---------------------------------------------- Kinseam live resolution (Performance)
+    /** Live frames are drawn at this fraction of the canvas size (1 = full) */
+    private volatile float renderScale = 1f;
+    /** The scale the cached base and runs were drawn at */
+    private float builtScale = 1f;
+
+    public float getRenderScale() {
+        return renderScale;
+    }
+
+    /** Draw live frames at a lower resolution (0.5 .. 1); the screen and Spout scale them up */
+    public void setRenderScale(float s) {
+        s = Math.max(0.4f, Math.min(1f, s));
+        if (s != renderScale) {
+            renderScale = s;
+            requestRedraw();
+        }
+    }
+
+    /** Draw the cached strokes image to fill the canvas, whatever resolution it was drawn at */
+    private void drawCanvasImage(Graphics2D g2) {
+        java.awt.Rectangle v = getVisibleRect();
+        int iw = canvasImage.getWidth(null), ih = canvasImage.getHeight(null);
+        if (iw == v.width && ih == v.height) {
+            g2.drawImage(canvasImage, 0, 0, null);
+        } else {
+            Object old = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2.drawImage(canvasImage, 0, 0, v.width, v.height, null);
+            if (old != null) {
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, old);
+            }
+        }
+    }
+
     // ---------------------------------------------- Kinseam frame clock
     private volatile boolean frameDirty = false;
     private javax.swing.Timer frameClock;
@@ -1649,6 +1687,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      */
     public void requestRedraw() {
         frameDirty = true;
+        if (!AlcFrameClock.DISABLED) {
+            // Kinseam: the frame clock draws it, right after this frame's animation steps
+            AlcFrameClock.get().canvasNeedsFrame();
+            return;
+        }
         if (frameClock == null) {
             frameClock = new javax.swing.Timer(4, new java.awt.event.ActionListener() {
 
@@ -1661,12 +1704,14 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         }
     }
 
-    private void frameTick() {
+    /** Draw the frame if one was asked for (called once per frame by the frame clock) */
+    void frameTick() {
         if (!frameDirty) {
             return;
         }
         long now = System.currentTimeMillis();
         if (now < nextFrameAt) {
+            AlcFrameClock.get().canvasNeedsFrame();   // still owed: ask again next frame
             return;
         }
         frameDirty = false;
@@ -1678,8 +1723,28 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             useBase = false;
         }
         long ms = (System.nanoTime() - t0) / 1000000L;
-        // never spend more than about half the Swing thread on rendering
-        nextFrameAt = now + Math.max(1000 / maxFps, ms * 2);
+        lastRenderMs = ms;
+        // Kinseam cost meter: what drawing costs with the brush in use
+        AlcPlugins pl = Alchemy.plugins;
+        if (pl != null && pl.creates != null && pl.currentCreate >= 0 && pl.currentCreate < pl.creates.length) {
+            AlcBrushCost.record(pl.creates[pl.currentCreate], (System.nanoTime() - t0) / 1e6f);
+        }
+        if (AlcFrameClock.DISABLED) {
+            // never spend more than about half the Swing thread on rendering
+            nextFrameAt = now + Math.max(1000 / maxFps, ms * 2);
+        } else {
+            // on the frame clock: draw every frame, unless drawing alone takes more than about
+            // two thirds of a frame - then skip one now and then so the window stays responsive
+            long period = 1000 / Math.max(10, maxFps);
+            nextFrameAt = ms * 3 > period * 2 ? now + Math.round(ms * 1.5) : 0;
+        }
+    }
+
+    /** How long the last full render took, ms */
+    private volatile long lastRenderMs;
+
+    public long getLastRenderMs() {
+        return lastRenderMs;
     }
 
     /**
@@ -1752,7 +1817,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
     }
 
     /** Find (or build) the cached picture for shapes[i..j), or null to draw them directly */
-    private AlcParallel.Sprite runSprite(int i, int j, int w, int h) {
+    private AlcParallel.Sprite runSprite(int i, int j, int w, int h, float rs) {
         int len = j - i;
         for (RunLayer rl : runLayers) {
             if (rl.members.length != len) {
@@ -1775,7 +1840,11 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             java.awt.geom.Rectangle2D b = sh.drawBounds();   // mirrored copies included
             u = u == null ? b : u.createUnion(b);
         }
-        java.awt.Rectangle r = u.getBounds().intersection(new java.awt.Rectangle(0, 0, w, h));
+        // in image pixels (w x h is the image, which may be smaller than the canvas)
+        java.awt.Rectangle r = rs == 1f ? u.getBounds() : new java.awt.Rectangle(
+                (int) Math.floor(u.getX() * rs), (int) Math.floor(u.getY() * rs),
+                (int) Math.ceil(u.getWidth() * rs) + 2, (int) Math.ceil(u.getHeight() * rs) + 2);
+        r = r.intersection(new java.awt.Rectangle(0, 0, w, h));
         if (r.isEmpty()) {
             return null;
         }
@@ -1794,7 +1863,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             return null;
         }
         BufferedImage img = new BufferedImage(r.width, r.height, BufferedImage.TYPE_INT_ARGB_PRE);
-        AlcParallel.paint(img, shapes.subList(i, j), smoothing, -r.x, -r.y);
+        AlcParallel.paint(img, shapes.subList(i, j), smoothing, -r.x, -r.y, rs);
         RunLayer rl = new RunLayer();
         rl.members = new AlcShape[len];
         rl.changes = new int[len];
@@ -1813,7 +1882,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
      * settled are kept in cached pictures even when a stroke below them is still changing
      * (e.g. Gradient Trail fading its oldest layers), and everything is drawn on several cores.
      */
-    private void renderWithBase(Graphics2D g2, java.awt.image.BufferedImage buff, boolean transparent) {
+    private void renderWithBase(Graphics2D g2, java.awt.image.BufferedImage buff, boolean transparent, float rs) {
         frameNo++;
         stampLiveMirror();
         int w = buff.getWidth(), h = buff.getHeight();
@@ -1863,12 +1932,16 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                     bg.fillRect(0, 0, w, h);
                     bg.setComposite(java.awt.AlphaComposite.SrcOver);
                 }
+                if (rs != 1f) {
+                    bg.scale(rs, rs);
+                    bg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                }
                 vectorCanvas.paintBackground(bg);
                 bg.dispose();
-                AlcParallel.paint(baseImage, shapes.subList(0, t), smoothing, 0, 0);
+                AlcParallel.paint(baseImage, shapes.subList(0, t), smoothing, 0, 0, rs);
                 baseCount = t;
             } else if (t > baseCount) {
-                AlcParallel.paint(baseImage, shapes.subList(baseCount, t), smoothing, 0, 0);
+                AlcParallel.paint(baseImage, shapes.subList(baseCount, t), smoothing, 0, 0, rs);
                 baseCount = t;
             }
             if (baseShapes.length < baseCount) {
@@ -1893,7 +1966,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                     while (j < n && isStable(shapes.get(j))) {
                         j++;
                     }
-                    AlcParallel.Sprite sp = j - i >= MIN_RUN ? runSprite(i, j, w, h) : null;
+                    AlcParallel.Sprite sp = j - i >= MIN_RUN ? runSprite(i, j, w, h, rs) : null;
                     if (sp != null) {
                         items.add(sp);
                     } else {
@@ -1907,7 +1980,7 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
                     i++;
                 }
             }
-            AlcParallel.paint(buff, items, smoothing, 0, 0);
+            AlcParallel.paint(buff, items, smoothing, 0, 0, rs);
             items.clear();
         } finally {
             vectorCanvas.transparent = false;
@@ -2002,7 +2075,17 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
         ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
         gc = ge.getDefaultScreenDevice().getDefaultConfiguration();
         BufferedImage buffImage;
-        if (scale == 1 && reuseBuffers) {
+        // Kinseam: live frames (frame clock) may be drawn at a lower resolution (Performance)
+        boolean live = useBase && scale == 1 && reuseBuffers && vectorMode && !drawUnder;
+        float rs = live ? renderScale : 1f;
+        if (live && rs != builtScale) {
+            builtScale = rs;
+            baseCount = 0;
+            dropRunLayers();
+        }
+        if (rs != 1f) {
+            buffImage = reusable(Math.max(1, Math.round(width * rs)), Math.max(1, Math.round(height * rs)), transparent);
+        } else if (scale == 1 && reuseBuffers) {
             // Kinseam: reuse buffers for the on-screen canvas instead of allocating every frame
             buffImage = reusable(width, height, transparent);
         } else if (transparent) {
@@ -2019,8 +2102,8 @@ public class AlcCanvas extends JPanel implements AlcConstants, MouseListener, Mo
             g2.scale(scale, scale);
         }
 
-        if (useBase && scale == 1 && reuseBuffers && vectorMode && !drawUnder) {
-            renderWithBase(g2, buffImage, transparent);
+        if (live) {
+            renderWithBase(g2, buffImage, transparent, rs);
         } else if (scale == 1 && vectorMode && !drawUnder && Alchemy.session.pdfReadPage == null
                 && AlcParallel.getCores() > 1) {
             renderFullParallel(g2, buffImage, transparent);

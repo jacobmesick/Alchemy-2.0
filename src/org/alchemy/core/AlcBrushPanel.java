@@ -507,16 +507,39 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
     }
 
     /** One brush: its icon in a square tile, the name in the tooltip */
+    /** Kinseam cost meter: a small dot, green / amber / red */
+    private static void costDot(Graphics2D g2, AlcModule m, int x, int y) {
+        if (m == null) {
+            return;
+        }
+        g2.setColor(new Color(0, 0, 0, 150));
+        g2.fillOval(x - 1, y - 1, 8, 8);
+        g2.setColor(AlcBrushCost.color(m));
+        g2.fillOval(x, y, 6, 6);
+    }
+
+    private static String tip(AlcModule m) {
+        return "<html><b>" + m.getName() + "</b>" + (m.getDescription() != null ? "<br>" + m.getDescription() : "")
+                + "<br><small>" + AlcBrushCost.describe(m) + "</small></html>";
+    }
+
     private final class Tile extends JToggleButton {
 
         final int index;
+        private final AlcModule module;
         private boolean hover;
         /** The brush's thumbnail, or null to show its icon */
         private final Image thumb;
 
+        @Override
+        public String getToolTipText(java.awt.event.MouseEvent e) {
+            return tip(module);   // the cost line can change as the brush is used
+        }
+
         Tile(final AlcModule m) {
             this.index = m.getIndex();
-            setToolTipText("<html><b>" + m.getName() + "</b>" + (m.getDescription() != null ? "<br>" + m.getDescription() : "") + "</html>");
+            this.module = m;
+            setToolTipText(tip(m));
             thumb = loadPreview(m, "thumb", "png");
             if (thumb == null) {
                 setIcon(scaled(AlcUtil.getImageIcon(m.getIconUrl())));
@@ -586,6 +609,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
                 g2.fill(clip);
             }
             g2.setClip(old);
+            costDot(g2, module, ix + THUMB - 9, iy + 4);
             if (sel) {
                 g2.setColor(AlcTheme.accent());
                 g2.setStroke(new BasicStroke(2f));
@@ -786,10 +810,15 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
         private int frame = STILL_FRAME;
         private final Icon icon;
 
+        @Override
+        public String getToolTipText(java.awt.event.MouseEvent e) {
+            return tip(module);
+        }
+
         Row(final AlcModule m) {
             this.module = m;
             this.index = m.getIndex();
-            setToolTipText("<html><b>" + m.getName() + "</b>" + (m.getDescription() != null ? "<br>" + m.getDescription() : "") + "</html>");
+            setToolTipText(tip(m));
             icon = scaled(AlcUtil.getImageIcon(m.getIconUrl()));
             setFocusable(false);
             setContentAreaFilled(false);
@@ -897,6 +926,7 @@ final class AlcBrushPanel extends JDialog implements AlcConstants {
             g2.drawString(name, tx + 1, ty + 1);
             g2.setColor(sel ? AlcTheme.accent() : AlcTheme.text());
             g2.drawString(name, tx, ty);
+            costDot(g2, module, x + rw - 12, y + 5);
             g2.setClip(old);
             g2.setStroke(new BasicStroke(sel ? 2f : 1f));
             g2.setColor(sel ? AlcTheme.accent() : hover ? AlcTheme.textDim() : AlcTheme.line());

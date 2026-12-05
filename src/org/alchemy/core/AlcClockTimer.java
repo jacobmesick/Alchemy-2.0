@@ -1,0 +1,66 @@
+/*
+ *  This file is part of the Alchemy project - http://al.chemy.org
+ *
+ *  Alchemy is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ */
+package org.alchemy.core;
+
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import javax.swing.Timer;
+
+/**
+ * Kinseam: an animation timer that runs on the frame clock (AlcFrameClock) instead of its
+ * own thread. Use it exactly like javax.swing.Timer: the delay is the most often the
+ * listener runs (16 = every frame at 60 fps, 33 = every other frame), always on the Swing
+ * thread, always just before the canvas draws, so every step a brush takes is shown.
+ */
+public class AlcClockTimer extends Timer {
+
+    /** When the clock last fired this timer (ms) */
+    long last = 0;
+
+    public AlcClockTimer(int delay, ActionListener listener) {
+        super(delay, listener);
+    }
+
+    @Override
+    public void start() {
+        if (AlcFrameClock.DISABLED) {
+            super.start();
+        } else {
+            AlcFrameClock.get().add(this);
+        }
+    }
+
+    @Override
+    public void restart() {
+        if (AlcFrameClock.DISABLED) {
+            super.restart();
+        } else {
+            stop();
+            start();
+        }
+    }
+
+    @Override
+    public void stop() {
+        if (AlcFrameClock.DISABLED) {
+            super.stop();
+        } else {
+            AlcFrameClock.get().remove(this);
+        }
+    }
+
+    @Override
+    public boolean isRunning() {
+        return AlcFrameClock.DISABLED ? super.isRunning() : AlcFrameClock.get().has(this);
+    }
+
+    void fireNow(long when) {
+        fireActionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, null, when, 0));
+    }
+}
